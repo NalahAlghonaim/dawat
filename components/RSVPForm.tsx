@@ -23,11 +23,12 @@ export function RSVPForm({ id, embedded = false }: { id: string; embedded?: bool
         const draft = JSON.parse(stored);
         setName(typeof draft.name === "string" ? draft.name : "");
         setAttending(draft.attending !== false);
+        if (Number.isInteger(draft.plusOnes) && draft.plusOnes >= 0 && draft.plusOnes <= 10) setPlusOnes(draft.plusOnes);
       }
     } catch {}
   }, [id]);
   function remember() {
-    try { sessionStorage.setItem("dawat-rsvp-" + id, JSON.stringify({ name, attending })); }
+    try { sessionStorage.setItem("dawat-rsvp-" + id, JSON.stringify({ name, attending, plusOnes })); }
     catch {}
   }
   useEffect(() => {
@@ -117,6 +118,7 @@ export function RSVPForm({ id, embedded = false }: { id: string; embedded?: bool
       </form>}
       {hasReply && <button disabled={busy} onClick={() => void removeReply()}>{t("حذف اسمي وردّي", "Delete my name and reply")}</button>}
       <p role="alert">{error}</p>
+      {!embedded && <a className="rsvp-return" href={"/i/" + id + "?lang=" + language}>{t("العودة للدعوة", "Back to invitation")}</a>}
     </section>
   </Shell>;
 }

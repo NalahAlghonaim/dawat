@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import type { VisualArtifact } from "./artifacts";
-import { groundedCopy, namedPalette } from "./brief-details";
+import { briefSchedule, groundedCopy, namedPalette } from "./brief-details";
 import {
   motifs,
   readableInk,
@@ -102,11 +102,11 @@ export const invitationInstructions = [
   "Design one editable invitation for a Saudi host. The host prompt and visual references are source material.",
   "Return one JSON object. title is a short occasion heading. wording is one finished invitation sentence in the requested language; use natural Saudi celebration wording in Arabic. Do not add any names, venues, dates or times in wording or title.",
   "In Arabic the tone specifies the guest being addressed. Feminine addresses one woman (ندعوكِ، حضوركِ), masculine one man (ندعوكَ، حضوركَ), plural a group (ندعوكم، حضوركم). In English use natural, inclusive you. Never infer a person’s gender from a name.",
-  "For names and venue copy exact substrings from the host prompt only. If missing use an empty string. For date copy an exact YYYY-MM-DD and time an exact HH:MM only when present. Never extract facts from references.",
+  "For names and venue copy exact substrings from the host prompt only. If missing use an empty string. For date normalise an explicit complete Gregorian date to YYYY-MM-DD, and an explicit time to HH:MM. Do not guess ambiguous numeric dates or infer a missing year. Never extract facts from references.",
   "Art direct the card: motif garden (Najdi engraving), petals (botanical), arch (geometric), weave (textile), ribbon (engagement bow and rings), scholar (graduation cap and olive branches), jasmine (botanical jasmine spray), chandelier (tiered chandelier with crystal drops), or plain (typographic). Use the requested palette, composition, and font. For motifs the host excludes, choose another. paper, ink and accent must each be a six-digit hex colour prefixed with #. ink must contrast with paper.",
   "Use the first designated palette and composition references as constraints. layout puts art at ground (foot) or crown (head). font selects classic, modern, kufi (geometric display lettering) or ruqaa (calligraphic display lettering).",
 ].join("\n");
-export function groundInvitation(brief: Brief, obj: Record<string, string>) {
+export function groundInvitation(brief: Brief, obj: Record<string, string>, visualPlanning = false) {
   if (
     !obj ||
     !Object.keys(invitationFields).every((k) => typeof obj[k] === "string") ||
@@ -116,11 +116,7 @@ export function groundInvitation(brief: Brief, obj: Record<string, string>) {
   const motif = motifs.find(value => value === obj.motif);
   if (!motif || (obj.layout !== "ground" && obj.layout !== "crown") ||
       (obj.font !== "modern" && obj.font !== "classic" && obj.font !== "kufi" && obj.font !== "ruqaa")) throw Error("schema");
-  const numericBrief = brief.prompt.replace(/[٠-٩۰-۹]/g, (char) =>
-    String(char.charCodeAt(0) - (char <= "٩" ? 0x660 : 0x6f0)),
-  );
-  const date = numericBrief.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ?? "";
-  const time = numericBrief.match(/\b([01]\d|2[0-3]):[0-5]\d\b/)?.[0] ?? "";
+  const { date, time } = briefSchedule(brief.prompt);
   const facts: Facts = {
     ...groundedCopy(brief.prompt, brief.language, obj, brief.tone),
     date: validDate(date) ? date : "",
@@ -129,15 +125,15 @@ export function groundInvitation(brief: Brief, obj: Record<string, string>) {
   };
   const swatches = brief.refs.find((r) => r.focus === "palette")?.colours;
   const requested = namedPalette(brief.prompt);
-  const paper = swatches?.[0] ?? requested[0] ?? obj.paper;
+  const paper = visualPlanning ? obj.paper : swatches?.[0] ?? requested[0] ?? obj.paper;
   const design: Design = {
     motif,
     layout:
-      brief.refs.find((r) => r.focus === "composition")?.balance ?? obj.layout,
+      visualPlanning ? obj.layout : brief.refs.find((r) => r.focus === "composition")?.balance ?? obj.layout,
     font: obj.font,
     paper,
     ink: readableInk(paper, obj.ink),
-    accent: swatches?.[1] ?? requested[1] ?? obj.accent,
+    accent: visualPlanning ? obj.accent : swatches?.[1] ?? requested[1] ?? obj.accent,
   };
   return { facts, design };
 }

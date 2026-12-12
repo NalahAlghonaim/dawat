@@ -17,6 +17,8 @@ export interface VisualArtifact {
   rotation: number;
   opacity: number;
   colour: string;
+  fill?: boolean;
+  strokeWidth?: number;
   hidden?: boolean;
   locked?: boolean;
   motion: "still" | "float" | "pulse" | "descend";
@@ -35,9 +37,11 @@ export const artifactSchema = {
       width: { type: "number" }, height: { type: "number" },
       rotation: { type: "number" }, opacity: { type: "number" },
       colour: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
+      fill: { type: "boolean" },
+      strokeWidth: { type: "number" },
       motion: { type: "string", enum: ["still", "float", "pulse", "descend"] },
     },
-    required: ["label", "kind", "motif", "path", "prompt", "x", "y", "width", "height", "rotation", "opacity", "colour", "motion"],
+    required: ["label", "kind", "motif", "path", "prompt", "x", "y", "width", "height", "rotation", "opacity", "colour", "fill", "strokeWidth", "motion"],
     additionalProperties: false,
   },
 };
@@ -50,6 +54,8 @@ export function parseArtifacts(value: unknown, limit: number, imagesAllowed: boo
         !item.label.trim() || item.label.length > 80 || typeof item.prompt !== "string" ||
         item.prompt.length > 1000 || typeof item.path !== "string" ||
         !/^#[0-9a-f]{6}$/i.test(item.colour) ||
+        (item.fill !== undefined && typeof item.fill !== "boolean") ||
+        (item.strokeWidth !== undefined && (!Number.isFinite(item.strokeWidth) || item.strokeWidth < 0 || item.strokeWidth > 12)) ||
         ![item.x, item.y, item.width, item.height, item.rotation, item.opacity].every(Number.isFinite) ||
         item.x < 0 || item.x > 540 || item.y < 0 || item.y > 960 ||
         item.width < 20 || item.width > 540 || item.height < 20 || item.height > 960 ||

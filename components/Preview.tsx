@@ -7,7 +7,7 @@ import {
   type Draft,
 } from "../lib/invitation";
 import { guestPage } from "../lib/export";
-import { soundtrackBuffer } from "../lib/sound";
+import { guestSoundtrack, soundtrackBuffer } from "../lib/sound";
 import {
   makeLayers,
   drawFrame,
@@ -270,7 +270,7 @@ export function Preview({
               setDialogError(false);
               dialog.current?.showModal();
               try {
-                const html = await guestPage(inv, layers).text();
+                const html = await guestPage(inv, layers, undefined, 0.93, await guestSoundtrack(draft.soundtrack, draft.videoSeconds)).text();
                 if (dialog.current?.open) setGuest(html);
               } catch {
                 setDialogLoading(false);

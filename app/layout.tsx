@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import "./product.css";
 import { headers } from "next/headers";
 import { LanguageContext } from "../components/LanguageContext";
 export const metadata: Metadata = {

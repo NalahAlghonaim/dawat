@@ -631,8 +631,10 @@ export async function makeLayers(
     } else if (artifact.kind === "vector") {
       context.scale(artifact.width / W, artifact.height / H);
       context.translate(-W / 2, -H / 2);
-      context.lineWidth = 1.5;
-      context.stroke(new Path2D(artifact.path));
+      context.lineWidth = artifact.strokeWidth ?? 1.5;
+      const path = new Path2D(artifact.path);
+      if (artifact.fill) context.fill(path);
+      if (context.lineWidth > 0) context.stroke(path);
     } else if (artifact.motif === "garden") {
       context.drawImage(await gardenMask(), -artifact.width / 2, -artifact.height / 2, artifact.width, artifact.height);
       context.globalCompositeOperation = "source-in";

@@ -77,8 +77,9 @@ export default function SignIn() {
     } finally { setBusy(false); }
   }
   return <AccountShell language={language}>
-    <section className="account-card">
+    <section className="account-card auth-card">
       <h1>{recovering ? t("كلمة مرور جديدة", "Set a new password") : reset ? t("استعادة كلمة المرور", "Reset password") : signup ? t("حساب جديد", "Create an account") : t("تسجيل الدخول", "Sign in")}</h1>
+      <p className="auth-description">{recovering || reset ? t("خلّينا نرجّع لك الوصول لحسابك.", "Let’s help you get back into your account.") : t("مساحة لتصاميمك، مناسباتك، وضيوفك.", "A space for your designs, occasions, and guests.")}</p>
       <form onSubmit={submit}>
         {!recovering && <label>{t("البريد الإلكتروني", "Email")}<input name="email" value={email} onChange={event => setEmail(event.target.value)} type="email" autoComplete="email" dir="ltr" required /></label>}
         {!reset && <label>{t("كلمة المرور", "Password")}<input name="password" type="password" minLength={8} autoComplete={signup || recovering ? "new-password" : "current-password"} required /></label>}

@@ -31,3 +31,8 @@ export function signInDestination(search: string, language: Language) {
 export function whatsAppUrl(title: string, url: string) {
   return "https://wa.me/?text=" + encodeURIComponent(title + "\n" + url);
 }
+
+export function emailInvitationUrl(title: string, url: string, language: Language) {
+  const message = language === "ar" ? "يسعدنا حضورك. تفاصيل الدعوة وتأكيد الحضور:" : "We would love you to join us. View the invitation and RSVP:";
+  return "mailto:?subject=" + encodeURIComponent(title) + "&body=" + encodeURIComponent(message + "\n\n" + url);
+}

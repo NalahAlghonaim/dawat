@@ -109,3 +109,29 @@ export async function soundtrackBuffer(
   source.stop(end);
   return await context.startRendering();
 }
+
+export async function guestSoundtrack(sound: Soundtrack | undefined, length = 20): Promise<string> {
+  if (!sound || sound.kind === "silent") return "";
+  let clip: Blob;
+  const track = selectedTrack(sound);
+  if (track) {
+    const response = await fetch(trackUrl(track));
+    if (!response.ok) throw Error("audio");
+    clip = await response.blob();
+  } else if (sound.kind === "upload") {
+    const buffer = await soundtrackBuffer(sound, length);
+    if (!buffer) return "";
+    const context = new OfflineAudioContext(1, Math.ceil(Math.min(buffer.duration, 20) * 16000), 16000);
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(context.destination);
+    source.start();
+    clip = wave(await context.startRendering(), 20);
+  } else return "";
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(Error("audio"));
+    reader.onload = () => resolve(String(reader.result));
+    reader.readAsDataURL(clip);
+  });
+}

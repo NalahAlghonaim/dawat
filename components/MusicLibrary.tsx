@@ -3,6 +3,10 @@ import type { Draft } from "../lib/invitation";
 import {
   music,
   occasions,
+  moods,
+  normaliseMusicSearch,
+  searchableTrack,
+  type Mood,
   selectedTrack,
   trackUrl,
   type Occasion,
@@ -26,15 +30,15 @@ export function MusicLibrary({
   const { ui } = draft;
   const t = (ar: string, en: string) => (ui === "ar" ? ar : en);
   const applied = selectedTrack(draft.soundtrack);
-  const title = draft.invitation.facts.title;
-  const [category, setCategory] = useState<Occasion>(
-    applied?.occasion ??
-      (/graduation|تخرّ?ج/i.test(title)
-        ? "graduation"
-        : /engagement|خطوب|مِ?لكة/i.test(title)
-          ? "engagement"
-          : "wedding"),
-  );
+  const [category, setCategory] = useState<Occasion | "all">("all");
+  const [mood, setMood] = useState<Mood | "all">("all");
+  const [search, setSearch] = useState("");
+  const terms = normaliseMusicSearch(search).split(/\s+/).filter(Boolean);
+  const tracks = music.filter(track =>
+    (category === "all" || track.occasions.includes(category)) &&
+    (mood === "all" || track.moods.includes(mood)) &&
+    terms.every(term => normaliseMusicSearch(searchableTrack(track)).includes(term)),
+  ).sort((a, b) => Number(b.id === applied?.id) - Number(a.id === applied?.id));
   const [audition, setAudition] = useState(idleAudition);
   const playing = audition.status === "playing" || audition.status === "loading"
     ? audition.trackId : null;
@@ -87,29 +91,26 @@ export function MusicLibrary({
           "Listen to a track, then choose it for your invitation.",
         )}
       </p>
-      <div
-        className="occasion-switch"
-        role="group"
-        aria-label={t("المناسبة", "Occasion")}
-      >
-        {occasions.map((o) => (
-          <button
-            type="button"
-            key={o.id}
-            aria-pressed={o.id === category}
-            onClick={() => {
-              controller.current?.stop();
-              setCategory(o.id);
-            }}
-          >
-            {o[ui]}
-          </button>
-        ))}
+      <label className="music-search">
+        {t("ابحثي عن إحساس أو لحن", "Find a mood or a track")}
+        <input type="search" value={search} placeholder={t("مبهج، رومانسي، فانكي…", "Happy, funky, romantic…")}
+          onChange={event => { controller.current?.stop(); setSearch(event.target.value); }} />
+      </label>
+      <div className="music-filters">
+        <label>{t("المناسبة", "Occasion")}<select value={category} onChange={event => {
+          controller.current?.stop(); setCategory(event.target.value as Occasion | "all");
+        }}><option value="all">{t("كل المناسبات", "All occasions")}</option>
+          {occasions.map(occasion => <option key={occasion.id} value={occasion.id}>{occasion[ui]}</option>)}
+        </select></label>
+        <label>{t("الإحساس", "Mood")}<select value={mood} onChange={event => {
+          controller.current?.stop(); setMood(event.target.value as Mood | "all");
+        }}><option value="all">{t("كل الأجواء", "All moods")}</option>
+          {moods.map(item => <option key={item.id} value={item.id}>{item[ui]}</option>)}
+        </select></label>
       </div>
+      <p role="status">{tracks.length.toLocaleString(ui === "ar" ? "ar-SA" : "en")} {t("مقطع متاح · معاينات قصيرة ومجانية للاستخدام", "tracks · short previews, free to use")}</p>
       <ul className="music-list">
-        {music
-          .filter((x) => x.occasion === category)
-          .map((track) => (
+        {tracks.map((track) => (
             <li key={track.id}>
               <button
                 type="button"
@@ -127,8 +128,10 @@ export function MusicLibrary({
                   size={17}
                 />
               </button>
-              <div>
+              <div className="track-details">
                 <strong>{track[ui]}</strong>
+                <p>{track.description[ui]}</p>
+                <span className="track-moods">{moods.filter(m => track.moods.includes(m.id)).map(m => m[ui]).join(" · ")}</span>
                 <small>
                   <bdi>{track.artist}</bdi> ·{" "}
                   <a href={track.source} rel="noreferrer" target="_blank">
@@ -163,6 +166,8 @@ export function MusicLibrary({
             </li>
           ))}
       </ul>
+      {!tracks.length && <div className="music-empty"><p>{t("لا توجد نتائج. جرّبي إحساسًا آخر أو أزيلي التصفية.", "No matches. Try another mood or clear the filters.")}</p>
+        <button type="button" onClick={() => { setCategory("all"); setMood("all"); setSearch(""); }}>{t("عرض الكل", "Show all tracks")}</button></div>}
       {audition.status === "error" && (
         <p role="alert">
           {t(

@@ -34,7 +34,7 @@ export function VideoSettings({
     setReading(true);
     setError("");
     try {
-      update({ soundtrack: await importSound(file) });
+      update({ soundtrack: await importSound(file), musicSelection: "manual" });
     } catch (e) {
       setError(
         e instanceof Error && e.message === "no-audio"
@@ -58,8 +58,12 @@ export function VideoSettings({
       className="video-settings"
       aria-label={t("إعدادات الفيديو", "Video settings")}
     >
+      <label className="check-label"><input type="checkbox" checked={draft.musicSelection !== "manual" && sound?.kind !== "upload"}
+        onChange={event => update({ musicSelection: event.target.checked ? "auto" : "manual" })} />
+        {t("اختيار الموسيقى تلقائيًا مع التصميم القادم", "Let the next design choose matching music")}
+      </label>
       <div className="video-selects">
-        <label>
+        {draft.format === "video" && <label>
           {t("مدّة الفيديو", "Video length")}
           <select
             aria-label={t("مدّة الفيديو", "Video length")}
@@ -73,7 +77,7 @@ export function VideoSettings({
               </option>
             ))}
           </select>
-        </label>
+        </label>}
         <label>
           {t("الصوت", "Soundtrack")}
           <select
@@ -85,9 +89,8 @@ export function VideoSettings({
               else if (e.target.value === "upload") input.current?.click();
               else
                 update({
-                  soundtrack: {
-                    kind: "silent",
-                  },
+                  soundtrack: { kind: "silent" },
+                  musicSelection: "manual",
                 });
             }}
           >
@@ -117,7 +120,7 @@ export function VideoSettings({
           draft={draft}
           close={() => setLibraryOpen(false)}
           choose={(id) => {
-            update({ soundtrack: { kind: "library", id } });
+            update({ soundtrack: { kind: "library", id }, musicSelection: "manual" });
             setLibraryOpen(false);
           }}
         />

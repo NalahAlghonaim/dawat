@@ -101,8 +101,8 @@ export async function POST(req: Request) {
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(275000)]);
     const generated = provider === "claude"
       ? await designWithClaude(input, signal)
-      : { ...await designInvitation({ ...input, localOnly: provider === "local" }, signal), designProof: null, artifacts: [] as VisualArtifact[] };
-    const { design, facts, proof, designProof, artifacts } = generated;
+      : { ...await designInvitation({ ...input, localOnly: provider === "local" }, signal), designProof: null, artifacts: [] as VisualArtifact[], opening: undefined, musicTrack: undefined, videoSeconds: undefined };
+    const { design, facts, proof, designProof, artifacts, opening, musicTrack, videoSeconds } = generated;
     let artwork = null;
     let foreground: string | undefined;
     let warning: "art" | null = null;
@@ -128,7 +128,9 @@ export async function POST(req: Request) {
       }
     }
     return json({
-      invitation: { language: input.language, design, facts, artwork, foreground, artifacts },
+      invitation: { language: input.language, design, facts, artwork, foreground, artifacts, opening },
+      musicTrack,
+      videoSeconds,
       proof,
       designProof,
       allowance,

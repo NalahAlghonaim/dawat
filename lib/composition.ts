@@ -19,6 +19,24 @@ export interface TextPlacement {
   colour?: string;
   font?: "classic" | "modern" | "kufi" | "ruqaa";
 }
+export const textPlacementSchema = {
+  type: "object",
+  properties: {
+    x: { type: "number" }, y: { type: "number" }, width: { type: "number" },
+    height: { type: "number" }, size: { type: "number" },
+    align: { type: "string", enum: ["left", "center", "right"] },
+    colour: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
+    font: { type: "string", enum: ["classic", "modern", "kufi", "ruqaa"] },
+  },
+  required: ["x", "y", "width", "height", "size", "align", "colour", "font"],
+  additionalProperties: false,
+};
+export const textCompositionSchema = {
+  type: "object",
+  properties: Object.fromEntries(compositionFields.map(field => [field, textPlacementSchema])),
+  required: [...compositionFields],
+  additionalProperties: false,
+};
 export interface Decoration {
   path: string;
   fill: PaletteRole | "none";
@@ -68,7 +86,7 @@ export function validDrawingPath(path: string) {
   return true;
 }
 
-export function parseComposition(value: unknown): Composition {
+export function parseComposition(value: unknown, content?: Partial<Record<CompositionField, string>>): Composition {
   if (!value || typeof value !== "object") throw Error("composition");
   const composition = value as Composition;
   if (!composition.text || !Array.isArray(composition.decoration) ||
@@ -94,11 +112,14 @@ export function parseComposition(value: unknown): Composition {
         box.size < 10 || box.size > 96 || box.height < box.size * 1.4 ||
         box.x - box.width / 2 < 24 || box.x + box.width / 2 > 516 ||
         box.y - box.height / 2 < 24 || box.y + box.height / 2 > 936 ||
-        !["left", "center", "right"].includes(box.align)) throw Error("composition");
+        !["left", "center", "right"].includes(box.align) ||
+        (box.colour !== undefined && !/^#[a-f0-9]{6}$/i.test(box.colour)) ||
+        (box.font !== undefined && !["classic", "modern", "kufi", "ruqaa"].includes(box.font))) throw Error("composition");
     return box;
   });
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
+      if (content && (!content[compositionFields[i]]?.trim() || !content[compositionFields[j]]?.trim())) continue;
       const a = boxes[i], b = boxes[j];
       if (Math.abs(a.x - b.x) < (a.width + b.width) / 2 &&
           Math.abs(a.y - b.y) < (a.height + b.height) / 2) throw Error("composition_overlap");

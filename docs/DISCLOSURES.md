@@ -34,3 +34,16 @@ Each occasion has three distinct recordings. The library links to the source and
 | Wedding | Kimiko Ishizaka, [Goldberg Aria](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_01_Aria.flac) and [Variation XIII](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_14_Variatio_13_a_2_Clav.flac), and Umplix, [Style of Harp](https://opengameart.org/content/style-of-harp) |
 | Engagement | Indieteur, [Revelation](https://opengameart.org/content/revelation), and Kimiko Ishizaka, [Variation VII](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_08_Variatio_7_a_1_ovvero_2_Clav.flac) and [Variation XIX](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_20_Variatio_19_a_1_Clav.flac) |
 | Graduation | Alex McCulloch, [Happy](https://opengameart.org/content/happy), and Kimiko Ishizaka, [Variation I](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_02_Variatio_1_a_1_Clav.flac) and [Variation IV](https://commons.wikimedia.org/wiki/File:Goldberg_Variations_BWV_988_05_Variatio_4_a_1_Clav.flac) |
+
+## Expanded mood library
+
+The catalogue now contains 15 recordings, searchable in Arabic and English across eight occasions and eight moods. Mood descriptions are editorial guidance; the planner selects from the catalogue metadata and does not listen to the audio. The six additions below are published under CC0 on their source pages. Local AAC excerpts are limited to 20 seconds and have fades applied. They add no music subscription or per-use charge. Public-use playback and exports remain for owner verification.
+
+| Local track | Artist | Recording and licence source |
+| --- | --- | --- |
+| Funky Startup | Ado | https://opengameart.org/content/funky-startup |
+| Short Jazz | Alex McCulloch | https://opengameart.org/content/short-jazz |
+| Feel Good | annandistance | https://opengameart.org/content/feel-good-slow-ambient-track-with-a-beat |
+| Sunny Side Up | Alex McCulloch | https://opengameart.org/content/sunny-side-up |
+| Look Up | Alex McCulloch | https://opengameart.org/content/look-up |
+| Sunset Plains | Yoiyami | https://opengameart.org/content/sunset-plains |

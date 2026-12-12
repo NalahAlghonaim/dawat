@@ -1,4 +1,4 @@
-import { limits, type Facts, type Language, type GuestTone } from "./invitation";
+import { validDate, limits, type Facts, type Language, type GuestTone } from "./invitation";
 const occasions = [
   {
     match: /تخر[ّ]?ج|graduation/i,
@@ -133,13 +133,43 @@ export function groundedCopy(
   return {
     names,
     venue,
-    title: occasion
-      ? chosen[0]
-      : raw.title.trim().slice(0, limits.title) || chosen[0],
+    title: raw.title.trim() && !/#[a-f\d]{6}|prompt|palette|التصميم|ألوان/iu.test(raw.title)
+      ? raw.title.trim().slice(0, limits.title)
+      : chosen[0],
     wording:
       approved ??
-      (!wrongLanguage && !usesBrief && !repeatsNames && safe && matchesTone && line.length <= 150
+      (!wrongLanguage && !usesBrief && !repeatsNames && safe && matchesTone && line.length <= limits.wording
         ? line
         : fallback),
   };
+}
+
+export function briefSchedule(brief: string) {
+  const text = brief.replace(/[٠-٩۰-۹]/g, char => String(char.charCodeAt(0) - (char <= "٩" ? 0x660 : 0x6f0))).replace(/[\u064b-\u065f]/g, "");
+  let date = text.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ?? "";
+  const months = [
+    "january|jan|يناير", "february|feb|فبراير", "march|mar|مارس", "april|apr|أبريل|ابريل",
+    "may|مايو", "june|jun|يونيو", "july|jul|يوليو", "august|aug|أغسطس|اغسطس",
+    "september|sept|sep|سبتمبر", "october|oct|أكتوبر|اكتوبر", "november|nov|نوفمبر", "december|dec|ديسمبر",
+  ];
+  if (!date) months.some((month, index) => {
+    const before = text.match(new RegExp("(?:^|[^0-9])([0-3]?[0-9])(?:st|nd|rd|th)?\\s+(?:" + month + ")[.,]?\\s+(20[0-9]{2})(?![0-9])", "i"));
+    const after = text.match(new RegExp("(?:" + month + ")\\s+([0-3]?[0-9])(?:st|nd|rd|th)?[,]?\\s+(20[0-9]{2})(?![0-9])", "i"));
+    const match = before ?? after;
+    if (!match) return false;
+    date = match[2] + "-" + String(index + 1).padStart(2, "0") + "-" + match[1].padStart(2, "0");
+    return true;
+  });
+  if (!date) {
+    const numeric = text.match(/\b([0-3]?\d)[/]([01]?\d)[/](20\d{2})\b/);
+    if (numeric && Number(numeric[1]) > 12) date = numeric[3] + "-" + numeric[2].padStart(2, "0") + "-" + numeric[1].padStart(2, "0");
+  }
+  const meridian = text.match(/(?:^|[^0-9])([1-9]|0[1-9]|1[0-2])(?::([0-5]\d))?\s*(am|pm|a\.m\.|p\.m\.|صباحا?|مساء|ص|م)(?=$|[^\p{L}\p{M}])/iu);
+  const clock = text.match(/\b([01]?\d|2[0-3]):([0-5]\d)\b/);
+  let time = "";
+  if (meridian) {
+    const pm = /^(p|م)/i.test(meridian[3]);
+    time = String(Number(meridian[1]) % 12 + (pm ? 12 : 0)).padStart(2, "0") + ":" + (meridian[2] ?? "00");
+  } else if (clock) time = clock[1].padStart(2, "0") + ":" + clock[2];
+  return { date: validDate(date) ? date : "", time };
 }

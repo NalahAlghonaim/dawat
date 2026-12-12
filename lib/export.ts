@@ -8,7 +8,7 @@ import {
 } from "./invitation";
 import { eventInstant } from "./event-time";
 import { guestStyle, guestScript } from "./guest-style";
-import { soundtrackBuffer } from "./sound";
+import { guestSoundtrack, soundtrackBuffer } from "./sound";
 import {
   drawFrame,
   makeLayers,
@@ -153,16 +153,17 @@ function calendar(inv: Invitation) {
   ];
   return content.join("\r\n") + "\r\n";
 }
-export async function hostedGuestPage(inv: Invitation, rsvpUrl: string) {
+export async function hostedGuestPage(inv: Invitation, rsvpUrl: string, sound?: Soundtrack, duration = 20) {
+  const audio = await guestSoundtrack(sound, duration);
   for (const width of [WIDTH, 810, 540]) {
     const layers = await makeLayers(inv, width);
-    const page = guestPage(inv, layers, rsvpUrl, width === WIDTH ? 0.9 : 0.8);
+    const page = guestPage(inv, layers, rsvpUrl, width === WIDTH ? 0.9 : 0.8, audio);
     if (page.size <= 3_000_000) return page.text();
   }
   throw Error("page-size");
 }
 
-export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, quality = 0.93) {
+export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, quality = 0.93, audio = "") {
   const f = inv.facts,
     ar = inv.language === "ar",
     t = (a: string, e: string) => (ar ? a : e),
@@ -177,6 +178,8 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, qua
   const map = inv.locationUrl && /^https:\/\//i.test(inv.locationUrl)
     ? inv.locationUrl
     : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(f.venue);
+  const contact = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.rsvp)
+    ? link("mailto:" + f.rsvp + "?subject=" + encodeURIComponent(f.title + " · " + f.names), t("مراسلة صاحب الدعوة", "Email the host")) : "";
   const replies = rsvpUrl
     ? '<div class="actions">' +
       link(rsvpUrl, t("سأحضر · تأكيد الحضور", "I’ll attend · RSVP"), 'class="rsvp-trigger"') +
@@ -219,6 +222,8 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, qua
       visual.surface.toDataURL("image/webp", quality) + '" data-motion="' + visual.motion.kind +
       '" data-glow="' + String(visual.motion.glow) + '">'
   ).join("");
+  const sound = /^data:audio\/[a-z0-9.+-]+;base64,[a-z0-9+/=]+$/i.test(audio)
+    ? '<div class="guest-music"><label for="invitation-music">' + t("موسيقى الدعوة", "Invitation music") + '</label><audio id="invitation-music" controls preload="none" src="' + audio + '"></audio></div>' : "";
   const markup = `<!doctype html>
 <html lang="${inv.language}" dir="${ar ? "rtl" : "ltr"}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -226,18 +231,18 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, qua
 <style>:root{--paper:${colors[0]};--ink:${colors[1]};--accent:${colors[2]};--envelope:${/^#[a-f0-9]{6}$/i.test(d.envelopeColour ?? "") ? d.envelopeColour : colors[2]}}${guestStyle}</style></head>
 <body data-opening="${inv.opening ?? (d.presentation === "stationery" ? "envelope" : "reveal")}" data-motif="${d.motif}"><main>
 <details class="letter"><summary>
-<span class="mail" aria-hidden="true"><span class="note">${heading}</span><span class="lid"></span>${d.showSeal ? '<span class="seal"></span>' : ""}</span>
+<span class="mail" aria-hidden="true"><span class="paper-slot"><span class="note">${heading}</span></span><span class="lid"></span>${d.showSeal ? '<span class="seal"></span>' : ""}</span>
 <span class="names">${names}</span>
 <span class="label open-label">${t("افتحوا الدعوة", "Open invitation")}</span>
 <span class="label close-label">${t("إغلاق الظرف", "Close envelope")}</span>
-</summary><div class="spread"><div class="poster-wrap"><img class="poster" width="1080" height="1920" alt="${heading} · ${names}"
+</summary><div class="spread" tabindex="-1"><div class="poster-wrap"><img class="poster" width="1080" height="1920" alt="${heading} · ${names}"
  src="${poster(layers, moving.length === 0).toDataURL("image/webp", quality)}">${foreground}</div><section class="copy">
 <p>${heading}</p>${names ? "<h1>" + names + "</h1>" : ""}<p>${escape(f.wording)}</p>
 ${f.date ? '<p class="event-date">' + escape(dateLabel(f, inv.language, inv.calendar)) + "</p>" : ""}
 ${f.time ? "<p>" + escape(timeLabel(f.time, inv.language)) + "</p>" : ""}
 ${f.venue ? "<p>" + escape(f.venue) + "</p>" : ""}${countdown}
 <div class="actions">${ics ? link(ics, t("إضافة للتقويم", "Add to calendar"), 'download="invitation.ics"') : ""}
-${inv.showLocation !== false && (f.venue || inv.locationUrl) ? link(map, t("فتح الخريطة", "Open map"), 'rel="noreferrer" target="_blank"') : ""}</div>${replies}
+${inv.showLocation !== false && (f.venue || inv.locationUrl) ? link(map, t("فتح الخريطة", "Open map"), 'rel="noreferrer" target="_blank"') : ""}${contact}</div>${replies}${sound}
 </section></div></details></main><script>${guestScript}</script></body></html>`;
   return new Blob([markup], { type: "text/html;charset=utf-8" });
 }

@@ -18,6 +18,8 @@ import { makeLayers } from "../lib/render";
 import { guestPage, mp4, png, saveFile } from "../lib/export";
 import { BriefPanel, type Services } from "../components/BriefPanel";
 import { Templates } from "../components/Templates";
+import { guestSoundtrack } from "../lib/sound";
+import { SiteHeader, SiteFooter } from "../components/SiteChrome";
 import { VideoSettings } from "../components/VideoSettings";
 import { NebiusModelBadge } from "../components/NebiusModelBadge";
 import { Preview } from "../components/Preview";
@@ -114,7 +116,13 @@ export default function Home() {
   useEffect(() => {
     document.documentElement.lang = ar ? "ar-SA" : "en";
     document.documentElement.dir = ar ? "rtl" : "ltr";
-  }, [ar]);
+    if (ready) {
+      const url = new URL(location.href);
+      url.searchParams.set("lang", ar ? "ar" : "en");
+      history.replaceState(history.state, "", url);
+      document.cookie = "dawat-language=" + (ar ? "ar" : "en") + "; Path=/; Max-Age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+    }
+  }, [ar, ready]);
   useEffect(() => {
     if (!ready || !storageReadable.current) return;
     let active = true;
@@ -191,6 +199,9 @@ export default function Home() {
     });
     setTab("text");
   }
+  useEffect(() => {
+    if (new URLSearchParams(location.search).get("view") === "templates") setTab("templates");
+  }, []);
   function navigate(value: Tab, revealControls = false) {
     if (busy) return;
     setTab(value);
@@ -244,6 +255,10 @@ export default function Home() {
       }
       update({
         invitation: { ...data.invitation, calendar: draft.invitation.calendar, timeZone: draft.invitation.timeZone },
+        ...(draft.musicSelection !== "manual" && draft.soundtrack?.kind !== "upload" && data.musicTrack ? {
+          soundtrack: data.musicTrack === "silent" ? { kind: "silent" as const } : { kind: "library" as const, id: data.musicTrack },
+          videoSeconds: data.videoSeconds,
+        } : {}),
         proof: data.proof,
         designProof: data.designProof ?? null,
         template: null,
@@ -350,7 +365,7 @@ export default function Home() {
                 videoSeconds(draft.videoSeconds),
                 draft.soundtrack,
               )
-            : guestPage(inv, layers);
+            : guestPage(inv, layers, undefined, 0.93, await guestSoundtrack(draft.soundtrack, draft.videoSeconds));
       const ext = { image: "png", video: "mp4", web: "html" }[draft.format];
       const name =
         (f.names.replace(/[^\p{L}\p{M}\p{N} -]/gu, "").trim() || "invitation") +
@@ -396,50 +411,13 @@ export default function Home() {
   ];
   return (
     <>
-      <header className="mast">
-        <div className="mast-inner">
-          <div className="brand">
-            <span className="brand-mark">
-              <Icon name="flower" size={34} />
-            </span>
-            <span lang="ar">دعوات</span>
-            <em lang="en">DAWAT</em>
-          </div>
-          <nav aria-label={t("القائمة", "Navigation")}>
-            <button
-              aria-current={tab !== "templates" ? "page" : undefined}
-              onClick={() => navigate("brief", true)}
-            >
-              {t("الاستوديو", "Studio")}
-            </button>
-            <button
-              aria-current={tab === "templates" ? "page" : undefined}
-              onClick={() => navigate("templates", true)}
-            >
-              {t("القوالب", "Templates")}
-            </button>
-            <a href={"/account?lang=" + draft.ui}>{t("دعواتي", "My invitations")}</a>
-          </nav>
-          <button
-            className="language"
-            disabled={!!busy || !ready}
-            onClick={() => {
-              const ui = ar ? "en" : "ar";
-              update({
-                ui,
-                ...(draft.sample ? { invitation: {
-                  ...draft.invitation, language: ui,
-                  facts: templateSample(draft.template, ui, draft.tone),
-                } } : {}),
-              });
-            }}
-          >
-            <Icon name="globe" size={17} />
-            {ar ? "English" : "العربية"}
-          </button>
-        </div>
-      </header>
-      <main className="studio-main">
+      <SiteHeader language={draft.ui} active={tab === "templates" ? "templates" : "studio"} disabled={!!busy || !ready}
+        onStudio={() => navigate("brief", true)} onTemplates={() => navigate("templates", true)}
+        onLanguage={() => {
+          const ui = ar ? "en" : "ar";
+          update({ ui, ...(draft.sample ? { invitation: { ...draft.invitation, language: ui, facts: templateSample(draft.template, ui, draft.tone) } } : {}) });
+        }} />
+      <main className="studio-main" id="page-content">
         <div className="intro">
           <div>
             <h1>{t("استوديو الدعوات", "Invitation studio")}</h1>
@@ -599,7 +577,7 @@ export default function Home() {
                   </label>
                 ))}
               </div>
-              {draft.format === "video" && (
+              {draft.format !== "image" && (
                 <VideoSettings
                   libraryOpen={libraryOpen}
                   setLibraryOpen={setLibraryOpen}
@@ -685,6 +663,7 @@ export default function Home() {
 
         </div>
       </main>
+      <SiteFooter language={draft.ui} />
     </>
   );
 }

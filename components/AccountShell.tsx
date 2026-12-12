@@ -1,4 +1,6 @@
 "use client";
+import { usePathname } from "next/navigation";
+import { SiteHeader, SiteFooter } from "./SiteChrome";
 import { useInitialLanguage } from "./LanguageContext";
 import { signInDestination } from "../lib/invitation-links";
 import { useEffect, useState, type ReactNode } from "react";
@@ -13,6 +15,7 @@ export function useAccountLanguage() {
   return { language, t: (ar: string, en: string) => language === "ar" ? ar : en };
 }
 export function AccountShell({ children, language }: { children: ReactNode; language: "ar" | "en" }) {
+  const pathname = usePathname();
   const [languageHref, setLanguageHref] = useState("?lang=" + (language === "ar" ? "en" : "ar"));
   useEffect(() => {
     const query = new URLSearchParams(location.search);
@@ -23,13 +26,9 @@ export function AccountShell({ children, language }: { children: ReactNode; lang
     document.documentElement.lang = language === "ar" ? "ar-SA" : "en";
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
-  return <main className="account-page" dir={language === "ar" ? "rtl" : "ltr"}>
-    <header><a href={"/?lang=" + language}>دعوات · DAWAT</a>
-      <nav><a href={"/account?lang=" + language}>{language === "ar" ? "حسابي" : "My account"}</a>
-      <a href={languageHref}>{language === "ar" ? "English" : "العربية"}</a></nav>
-    </header>
-    {children}
-    <footer className="account-footer"><a href={"/privacy?lang=" + language}>{language === "ar" ? "الخصوصية" : "Privacy"}</a>
-      <a href={"/support?lang=" + language}>{language === "ar" ? "الدعم" : "Support"}</a></footer>
-  </main>;
+  return <div className="app-frame" dir={language === "ar" ? "rtl" : "ltr"}>
+    <SiteHeader language={language} languageHref={languageHref} active={pathname === "/account" ? "account" : pathname === "/support" ? "support" : undefined} />
+    <main className="account-page" id="page-content">{children}</main>
+    <SiteFooter language={language} />
+  </div>;
 }

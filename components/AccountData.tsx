@@ -25,7 +25,7 @@ export function AccountData({ email, language }: { email: string; language: Lang
     } catch { setMessage(ar ? "تعذّر الحذف. راجعي كلمة المرور وحاولي مجددًا." : "Deletion failed. Check your password and try again."); }
     finally { setBusy(false); }
   }
-  return <details className="account-card">
+  return <details className="account-card account-settings">
     <summary>{ar ? "الحساب والبيانات" : "Account and data"}</summary>
     <p>{ar ? "حذف الحساب يزيل دعواتك ومسوداتك وردود الحضور وطلبات الدعم ويوقف روابطك ويمسح القوالب المحفوظة على هذا الجهاز. لا يمكن التراجع عنه." : "Deleting your account removes your invitations, drafts, replies and support requests, disables your links, and clears saved templates on this device. This cannot be undone."}</p>
     <form onSubmit={remove}>

@@ -28,16 +28,17 @@ export default function Support() {
     finally { setBusy(false); }
   }
   return <AccountShell language={language}>
-    <section className="account-card">
-      <h1>{t("المساعدة والدعم", "Help and support")}</h1>
-      <p>{t("أرسلي وصف المشكلة وخطوات حدوثها. لا تضعي كلمات مرور أو مفاتيح خدمة.", "Describe the problem and what you were doing. Keep passwords and API keys out of your message.")}</p>
+    <div className="page-heading"><p className="eyebrow">{t("نحن هنا لمساعدتك", "Here to help")}</p><h1>{t("المساعدة والدعم", "Help and support")}</h1>
+      <p>{t("عندك سؤال أو واجهتك مشكلة؟ اكتبي لنا.", "A question, an idea, or something not working? Let us know.")}</p></div>
+    <div className="support-layout"><aside className="support-contact"><span className="support-symbol" aria-hidden="true">↗</span><h2>{t("تواصلي معنا", "Get in touch")}</h2><p>{t("يمكنك مراسلتنا مباشرة من بريدك.", "You can also contact us directly from your email app.")}</p>
       {email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && <a href={"mailto:" + email}>{email}</a>}
-      <form onSubmit={submit}>
+      <p className="support-note">{t("لا تشاركي كلمات مرورك في الرسالة.", "Please keep passwords out of your message.")}</p></aside>
+    <section className="account-card support-form"><h2>{t("كيف نقدر نساعدك؟", "How can we help?")}</h2><form onSubmit={submit}>
         <label>{t("رسالتك", "Your message")}<textarea name="message" dir="auto" rows={5} minLength={10} maxLength={2000} required /></label>
         <button className="primary" disabled={busy}>{busy ? t("جارٍ الإرسال…", "Sending…") : t("حفظ طلب دعم", "Submit support request")}</button>
       </form>
-      <a href={"/sign-in?lang=" + language}>{t("تسجيل الدخول", "Sign in")}</a>
+      <p className="form-hint">{t("لإرسال طلب من التطبيق، ", "To save a support request, ")}<a href={"/sign-in?lang=" + language}>{t("سجّلي الدخول", "sign in")}</a>{t(". أو استخدمي البريد مباشرة.", ". Or email us directly.")}</p>
       <p role="status">{message}</p>
-    </section>
+    </section></div>
   </AccountShell>;
 }

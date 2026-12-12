@@ -88,8 +88,10 @@ async function makeModelPreview(source: string) {
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL("image/jpeg", quality);
   }
-  const preview = encode(768, 0.78);
-  return preview.length <= 270000 ? preview : encode(512, 0.72);
+  const preview = encode(1024, 0.83);
+  if (preview.length <= 270000) return preview;
+  const compact = encode(768, 0.76);
+  return compact.length <= 270000 ? compact : encode(512, 0.68);
 }
 
 export async function modelReference(reference: Reference) {

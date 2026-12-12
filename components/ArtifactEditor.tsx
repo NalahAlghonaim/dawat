@@ -93,6 +93,10 @@ export function ArtifactEditor({ invitation, language, change }: {
             <button type="button" key={label} onClick={() => edit({ x: Math.max(0, Math.min(540, artifact.x + x)), y: Math.max(0, Math.min(960, artifact.y + y)) })}>{label}</button>)}
         </div>
         {artifact.kind !== "image" && <label>{ar ? "لون الزخرفة" : "Ornament colour"}<input type="color" value={artifact.colour} onChange={event => edit({ colour: event.target.value })} /></label>}
+        {artifact.kind === "vector" && <>
+          <label className="check-label"><input type="checkbox" checked={Boolean(artifact.fill)} onChange={event => edit({ fill: event.target.checked })} />{ar ? "تعبئة الشكل" : "Fill shape"}</label>
+          <label>{ar ? "سماكة الخط" : "Line weight"}<input type="range" min={0} max={12} step={0.5} value={artifact.strokeWidth ?? 1.5} onChange={event => edit({ strokeWidth: event.target.valueAsNumber })} /></label>
+        </>}
         {artifact.kind === "motif" && <label>{ar ? "نوع الزخرفة" : "Ornament"}<select value={artifact.motif} onChange={event => edit({ motif: event.target.value as Motif })}>{motifs.map(motif => <option key={motif} value={motif}>{motifNames[motif]}</option>)}</select></label>}
         <label>{ar ? "الحركة" : "Motion"}<select value={artifact.motion} onChange={event => edit({ motion: event.target.value as VisualArtifact["motion"] })}>
           <option value="still">{ar ? "ثابتة" : "Still"}</option><option value="descend">{ar ? "تنسدل" : "Descend"}</option>

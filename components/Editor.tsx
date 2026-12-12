@@ -52,8 +52,8 @@ export function Editor({
     ["venue", "المكان", "Venue"],
     [
       "rsvp",
-      "بريد تأكيد الحضور (اختياري لصفحة الويب)",
-      "RSVP email (optional for webpage)",
+      "بريد التواصل للضيوف (اختياري)",
+      "Your contact email (optional)",
     ],
   ] as const;
   return (

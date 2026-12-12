@@ -79,6 +79,7 @@ export interface Proof {
   promptTokens?: number;
 }
 export interface Draft {
+  musicSelection?: "auto" | "manual";
   tone?: GuestTone;
   version: 1;
   cloudId?: string;
