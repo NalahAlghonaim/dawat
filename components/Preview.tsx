@@ -238,7 +238,7 @@ export function Preview({
       </div>
       <div className="preview-foot">
         <div>
-          <b>{title}</b>
+          <b key={title}>{title}</b>
           <span>
             {draft.sample
               ? t(

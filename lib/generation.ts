@@ -239,6 +239,9 @@ export async function createIllustration(
         : "Create one complete, polished, text-free portrait invitation background for the actual occasion and style in this host brief. Preserve the richness of the reference imagery, materials, embossing, fabric, lighting and decorative detail where requested.",
       layer === "foreground" ? design.composition?.artDirection?.foreground ?? "" : brief.prompt,
       layer === "background" ? design.composition?.artDirection?.background ?? "" : "",
+      design.presentation === "stationery" && layer === "background"
+        ? "STATIONERY LAYER ONLY. Recreate the reference paper and lace border as a clean straight-on blank card. Exclude the envelope, wax seal, surrounding scenery and props. The app renders a separate moving envelope. Preserve the reference's lace scale, plain centre, scalloped silhouette and material. No added flowers, bows, gold decorations or printed border absent from the reference."
+        : "Match the reference ornament density and plain areas. Do not add unrequested flowers, bows, gilding or decorative props.",
       "Reference images guide a new artwork. Never copy names, dates, calligraphy, logos or other writing from them.",
       layer === "background" && brief.animateArtwork && design.composition?.artDirection?.foreground
         ? "This is the stationary scene. Leave out the separately animated featured object described here: " + design.composition.artDirection.foreground

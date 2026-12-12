@@ -38,7 +38,7 @@ export function Editor({
     ["names", "الأسماء أو اسم المناسبة", "Names or event name"],
     ["wording", "نص الدعوة", "Invitation wording"],
     ["date", "التاريخ الميلادي", "Gregorian date"],
-    ["time", "الوقت بتوقيت الرياض", "Time in Riyadh"],
+    ["time", "الوقت", "Time"],
     ["venue", "المكان", "Venue"],
     [
       "rsvp",
@@ -121,6 +121,16 @@ export function Editor({
           </small>}
         </label>
       </div>
+      <section className="web-options">
+        <h3>{t("الورق والظرف", "Paper and envelope")}</h3>
+        <label>{t("شكل الدعوة", "Presentation")}
+          <select value={inv.design.presentation ?? "card"} onChange={event => onChange({ ...inv, design: { ...inv.design, presentation: event.target.value as Design["presentation"] } })}>
+            <option value="card">{t("بطاقة", "Card")}</option>
+            <option value="stationery">{t("ورقة تخرج من ظرف", "Paper slides out of an envelope")}</option>
+          </select>
+        </label>
+        <label>{t("لون الظرف", "Envelope colour")}<input type="color" value={inv.design.envelopeColour ?? inv.design.accent} onChange={event => onChange({ ...inv, design: { ...inv.design, envelopeColour: event.target.value } })} /></label>
+      </section>
       {format === "web" && <section className="web-options">
         <h3>{t("تجربة الضيف", "Guest experience")}</h3>
         <label>{t("طريقة فتح الدعوة", "Opening style")}

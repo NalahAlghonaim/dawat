@@ -217,8 +217,8 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, qua
 <html lang="${inv.language}" dir="${ar ? "rtl" : "ltr"}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>${heading} · ${names}</title>
-<style>:root{--paper:${colors[0]};--ink:${colors[1]};--accent:${colors[2]}}${guestStyle}</style></head>
-<body data-opening="${inv.opening ?? "envelope"}" data-motif="${d.motif}"><main><div class="toolbar"><button type="button" class="theme" hidden>${t("الوضع الليلي", "Dark mode")}</button></div>
+<style>:root{--paper:${colors[0]};--ink:${colors[1]};--accent:${colors[2]};--envelope:${/^#[a-f0-9]{6}$/i.test(d.envelopeColour ?? "") ? d.envelopeColour : colors[2]}}${guestStyle}</style></head>
+<body data-opening="${inv.opening ?? (d.presentation === "stationery" ? "envelope" : "reveal")}" data-motif="${d.motif}"><main><div class="toolbar"><button type="button" class="theme" hidden>${t("الوضع الليلي", "Dark mode")}</button></div>
 <details class="letter"><summary>
 <span class="mail" aria-hidden="true"><span class="note">${heading}</span><span class="lid"></span><span class="seal">✧</span></span>
 <span class="names">${names}</span>
@@ -228,7 +228,7 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, qua
  src="${poster(layers, !movingArt).toDataURL("image/webp", quality)}">${foreground}</div><section class="copy">
 <p>${heading}</p>${names ? "<h1>" + names + "</h1>" : ""}<p>${escape(f.wording)}</p>
 ${f.date ? '<p class="event-date">' + escape(dateLabel(f, inv.language, inv.calendar)) + "</p>" : ""}
-${f.time ? "<p>" + escape(timeLabel(f.time, inv.language)) + " " + t("بتوقيت الرياض", "Riyadh time") + "</p>" : ""}
+${f.time ? "<p>" + escape(timeLabel(f.time, inv.language)) + "</p>" : ""}
 ${f.venue ? "<p>" + escape(f.venue) + "</p>" : ""}${countdown}
 <div class="actions">${ics ? link(ics, t("إضافة للتقويم", "Add to calendar"), 'download="invitation.ics"') : ""}
 ${inv.showLocation !== false && (f.venue || inv.locationUrl) ? link(map, t("فتح الخريطة", "Open map"), 'rel="noreferrer" target="_blank"') : ""}</div>${replies}

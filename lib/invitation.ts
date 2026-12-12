@@ -25,6 +25,8 @@ export interface Design {
   layout: Layout;
   font: "classic" | "modern" | "kufi" | "ruqaa";
   finish?: Finish;
+  presentation?: "card" | "stationery";
+  envelopeColour?: string;
   ornamentMotion?: "still" | "descend" | "float" | "pulse";
   ornamentGlow?: boolean;
   tintArtwork?: boolean;

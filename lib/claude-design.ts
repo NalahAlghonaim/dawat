@@ -3,6 +3,8 @@ import { groundInvitation, invitationFields, invitationInstructions, type Brief 
 import type { Design, Language } from "./invitation";
 
 const styleFields = {
+  presentation: { type: "string", enum: ["card", "stationery"] },
+  envelopeColour: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
   arrangement: { type: "string", enum: ["classic", "editorial", "verse"] },
   finish: { type: "string", enum: ["simple", "frame", "ornament"] },
   textAlign: { type: "string", enum: ["center", "leading", "trailing"] },
@@ -10,6 +12,7 @@ const styleFields = {
   textWidth: { type: "number" },
 };
 const imageFields = {
+  referenceDescription: { type: "string" },
   background: { type: "string" },
 };
 const motionFields = {
@@ -19,6 +22,9 @@ const motionFields = {
 };
 const instructions = [
   invitationInstructions,
+  "Inspect the actual pixels before choosing the design. Identify visible objects and their relationship: writing surface, attached border, envelope, flap, seal, backdrop and any separate ornament. Distinguish an object from a printed decoration and distinguish the paper colour from the envelope colour. Infer stationery presentation whenever a card visibly overlaps an envelope, even if the host does not describe it. Respect palette-only references by using their colours only. If multiple references disagree, follow their individual roles and the host notes.",
+  "When referenceDescription is requested, describe only the visible materials, colours, border construction, object boundaries and layering relevant to those reference roles in at most 100 words. Do not include names, wording, venues or dates. The image artist receives this description together with the actual reference images. Describe the blank paper as the output asset, keeping the separate envelope out of that asset.",
+  "Match the reference literally in visual restraint: keep the same plain areas, ornament density, material and colour relationships. Never invent bows, flowers, gold sprays, ornate frames or textures missing from the reference or host brief. When the reference or brief shows paper emerging from an envelope, choose presentation stationery and set envelopeColour independently from the paper colour. The artwork layer is ONLY the blank paper with its lace or cutwork edges. The app draws and animates the envelope separately. Keep the complete paper rectangle inside the page and reserve its central field for editable type.",
   "You design bilingual Gulf stationery. Combine wording and art direction in this single response. Distinguish language from visual treatment: either language can use any style. Keep event facts grounded in the written host brief. Never borrow personal details or wording from a reference photograph.",
   "Look at each reference and follow its requested role. A palette reference guides the paper, ink and accent. A composition reference guides the relative visual weight at the head or foot, alignment, and scale. A mood reference guides materials, finish and ornament. An artwork reference is a host-owned image that will occupy a panel. Respect the individual notes and prioritise the host's explicit preferences.",
   "Use the studio's original ornament collection to express the brief. Combine a motif, a position, a finish and an arrangement with intention. Select plain when the host asks for typography alone. The finish is simple (unframed), frame (hairline border), or ornament (double border with diamond corners). Distinguish a warm, formal invitation from a bright, contemporary gathering through palette, type and composition. Leave enough contrast for fine lettering on a phone.",
@@ -69,7 +75,10 @@ export async function designWithClaude(brief: Brief, signal: AbortSignal) {
       references: brief.refs.map(({ focus, note, balance, colours }) => ({ focus, note, balance, colours })),
     }),
   }];
-  for (const ref of brief.refs) {
+  for (const [index, ref] of brief.refs.entries()) {
+    content.push({ type: "text", text: JSON.stringify({
+      reference: index + 1, role: ref.focus, hostNote: ref.note,
+    }) });
     content.push({
       type: "image",
       source: { type: "base64", media_type: "image/jpeg", data: ref.preview.split(",")[1] },
@@ -108,7 +117,9 @@ export async function designWithClaude(brief: Brief, signal: AbortSignal) {
   const { design, facts } = groundInvitation(brief, plan);
   if (!["classic", "editorial", "verse"].includes(plan.arrangement) ||
       !["simple", "frame", "ornament"].includes(plan.finish)) throw Error("design_style");
-  design.finish = plan.finish;
+  design.finish = brief.illustration ? "simple" : plan.finish;
+  design.presentation = plan.presentation === "stationery" ? "stationery" : "card";
+  design.envelopeColour = /^#[a-f0-9]{6}$/i.test(plan.envelopeColour) ? plan.envelopeColour : design.accent;
   if (animateMotif && ["still", "descend", "float", "pulse"].includes(plan.ornamentMotion)) {
     design.ornamentMotion = plan.ornamentMotion;
     design.ornamentGlow = plan.ornamentGlow === true;
@@ -123,7 +134,7 @@ export async function designWithClaude(brief: Brief, signal: AbortSignal) {
     decoration: [],
     useMotif: true,
     artDirection: brief.illustration ? {
-      background: plan.background,
+      background: [String(plan.referenceDescription ?? "").slice(0, 900), String(plan.background ?? "").slice(0, 1400)].filter(Boolean).join("\n"),
       foreground: brief.animateArtwork ? plan.foreground : "",
       motion,
     } : undefined,

@@ -75,3 +75,9 @@ Local changes add text-block controls for alignment, centering, position, width,
 The hosted invitation fills the page without studio navigation. RSVP opens in a native dialog using the existing account or anonymous-guest flow. Existing published letters from the last release receive the current approved interaction script when served. Language is selected on the server from the URL and preference cookie, then supplied to studio and account initial rendering. Dashboard cards use responsive spacing.
 
 Keyboard focus, labelled controls, low-contrast feedback, native dialog Escape/focus behavior and reduced-motion styling are included. Builds, tests and paid calls remain reserved for the owner. This update is local and awaits release approval.
+
+## Reference restraint and separate envelope motion
+
+Prepared a separate paper/envelope presentation shared by generated design settings, Canvas video and the hosted guest opening. The envelope colour is editable independently. The image model receives paper-only instructions for stationery, preserving lace and blank space and excluding baked envelope, seal and unsolicited props. The planner chooses stationery from the brief/references. Existing flattened artwork needs regeneration to obtain a separate paper layer.
+
+Removed the Riyadh label from the editor and guest text. The frosted loader now animates the same flower icon used by the logo. Added restrained card hover, checkbox feedback, notice entrance and preview title reveal, with reduced-motion guards. Builds, tests and paid generation remain reserved for the owner.

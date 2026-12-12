@@ -14,6 +14,7 @@ const W = 540,
 type Ctx = CanvasRenderingContext2D;
 export type Layers = {
   paper: string;
+  envelope?: string;
   art: HTMLCanvasElement;
   names: HTMLCanvasElement;
   wording: HTMLCanvasElement;
@@ -585,6 +586,7 @@ export async function makeLayers(
   }
   return {
     paper: d.paper,
+    envelope: d.presentation === "stationery" ? d.envelopeColour ?? d.accent : undefined,
     foreground,
     art: art.canvas,
     heading: heading.canvas,
@@ -599,14 +601,56 @@ function reveal(time: number, start: number, duration: number) {
   const t = Math.max(0, Math.min(1, (time - start) / duration));
   return t * t * t * (10 + t * (6 * t - 15));
 }
+const stationeryPosters = new WeakMap<Layers, HTMLCanvasElement>();
 export function drawFrame(
   canvas: HTMLCanvasElement,
   layers: Layers,
   seconds = SECONDS,
+  stationery = true,
 ) {
   const ctx = canvas.getContext("2d")!;
   const w = canvas.width,
     h = canvas.height;
+  if (layers.envelope && stationery && seconds < revealSeconds) {
+    const progress = reveal(seconds, 0.65, 2.65);
+    ctx.fillStyle = layers.envelope;
+    ctx.fillRect(0, 0, w, h);
+    let paper = stationeryPosters.get(layers);
+    if (!paper) {
+      paper = document.createElement("canvas");
+      paper.width = w;
+      paper.height = h;
+      drawFrame(paper, layers, SECONDS, false);
+      stationeryPosters.set(layers, paper);
+    }
+    const depart = reveal(seconds, 2.9, 1.4);
+    const cardWidth = w * (0.86 + 0.14 * depart);
+    const cardHeight = h * (0.84 + 0.16 * depart);
+    const cardY = h * (0.5 - progress * 0.45) * (1 - depart);
+    ctx.save();
+    ctx.shadowColor = "#00000035";
+    ctx.shadowBlur = w * 0.025;
+    ctx.drawImage(paper, (w - cardWidth) / 2, cardY, cardWidth, cardHeight);
+    ctx.restore();
+    const top = h * (0.64 + depart * 0.5);
+    const shade = ctx.createLinearGradient(0, top, w, h);
+    shade.addColorStop(0, layers.envelope);
+    shade.addColorStop(0.5, layers.envelope);
+    shade.addColorStop(1, "#291016");
+    ctx.fillStyle = shade;
+    ctx.beginPath();
+    ctx.moveTo(w * 0.04, top);
+    ctx.lineTo(w * 0.5, top + h * 0.18);
+    ctx.lineTo(w * 0.96, top);
+    ctx.lineTo(w * 0.96, h * 1.1);
+    ctx.lineTo(w * 0.04, h * 1.1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff22";
+    ctx.lineWidth = Math.max(1, w / 540);
+    ctx.stroke();
+    return;
+  }
   ctx.fillStyle = layers.paper;
   ctx.fillRect(0, 0, w, h);
   function paint(

@@ -1467,3 +1467,19 @@ button, select, .account-page a { min-height: 44px; }
 @media (prefers-reduced-motion: no-preference) {
   .account-card { animation: veil-in 240ms ease-out; }
 }
+
+.loading-brand { color: var(--wine); display: grid; place-items: center; width: 76px; height: 76px; }
+@media (prefers-reduced-motion: no-preference) {
+  .loading-brand svg { animation: brand-bloom 2.4s ease-in-out infinite; }
+  .notice { animation: toast-arrive 220ms ease-out; }
+  .template-mount canvas { transition: transform 280ms ease, box-shadow 280ms ease; }
+  .template:hover .template-mount canvas { transform: translateY(-5px) rotate(-1deg); box-shadow: 0 12px 24px #31212922; }
+  .check-label input:checked { animation: check-pop 180ms ease-out; }
+  .preview-foot b { animation: veil-in 250ms ease-out; }
+}
+@keyframes brand-bloom {
+  0%,100% { transform: rotate(0) scale(.88); opacity: .65; }
+  50% { transform: rotate(45deg) scale(1.08); opacity: 1; }
+}
+@keyframes toast-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes check-pop { 50% { transform: scale(1.18); } }

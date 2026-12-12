@@ -342,6 +342,16 @@ body[data-motif=petals] .mail:before, body[data-motif=jasmine] .mail:before { bo
 }
 @keyframes build-card { from { opacity: 0; clip-path: inset(100% 0 0); } to { opacity: 1; clip-path: inset(0); } }
 
+.mail:before { background: var(--envelope, var(--accent)); }
+.mail:after { background: color-mix(in srgb, var(--envelope, var(--accent)) 92%, #251016); }
+.lid { background: var(--envelope, var(--accent)); }
+.seal { background: var(--envelope, var(--accent)); color: var(--paper); }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-opening=envelope] .letter.opening .note { transform: translateY(-65%); transition: transform .8s cubic-bezier(.22,.7,.18,1) .1s; }
+  body[data-opening=envelope] details[open] .poster-wrap { animation: paper-emerge .9s cubic-bezier(.22,.7,.18,1) both; }
+}
+@keyframes paper-emerge { from { opacity: .25; transform: translateY(40px); } to { opacity: 1; transform: none; } }
+
 `;
 export const guestScript = `
 const root = document.documentElement;

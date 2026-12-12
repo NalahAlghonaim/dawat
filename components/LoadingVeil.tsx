@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Icon } from "./Icon";
 import type { Language } from "../lib/invitation";
 
 export function LoadingVeil({
@@ -19,7 +20,7 @@ export function LoadingVeil({
   }, [label]);
   return (
     <div className="loading-veil">
-      <div className="loading-orbit" aria-hidden="true"><i /><i /><i /></div>
+      <div className="loading-brand" aria-hidden="true"><Icon name="flower" size={58} /></div>
       <p role="status" aria-live="polite">{label}</p>
       <span className="loading-elapsed" aria-hidden="true" dir="ltr">
         {Math.floor(elapsed / 60)}:{String(elapsed % 60).padStart(2, "0")}
