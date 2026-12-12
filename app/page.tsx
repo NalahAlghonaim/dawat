@@ -24,6 +24,7 @@ import { Preview } from "../components/Preview";
 import { ClaudeDesignDetails } from "../components/ClaudeDesignDetails";
 import { Editor } from "../components/Editor";
 import { Icon, type IconName } from "../components/Icon";
+import { supabase } from "../lib/supabase/browser";
 import { useInitialLanguage } from "../components/LanguageContext";
 type Tab = "brief" | "templates" | "text";
 export default function Home() {
@@ -182,6 +183,8 @@ export default function Home() {
           ? templateSample(key, draft.invitation.language, draft.tone)
           : draft.invitation.facts,
         artwork: null,
+        artworkTransform: undefined,
+        artifacts: [],
         foreground: undefined,
         artworkMode: undefined,
       },
@@ -213,10 +216,11 @@ export default function Home() {
     setMessage("");
     setResult(null);
     try {
+      const accessToken = (await supabase()?.auth.getSession())?.data.session?.access_token;
       const response = await fetch("/api/design", {
         method: "POST",
         signal: AbortSignal.timeout(295000),
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: "Bearer " + accessToken } : {}) },
         body: JSON.stringify({
           prompt: draft.brief,
           language: draft.invitation.language,
@@ -227,7 +231,8 @@ export default function Home() {
           ...(sponsor ? { sponsor: true } : {}),
           illustration: !localOnly && illustration,
           originalDesign: !sponsor && !localOnly && services.designer,
-          animateArtwork: !sponsor && !localOnly && illustration && services.provider === "claude" && animateArtwork && draft.format !== "image",
+          maxArtifacts: 5,
+          animateArtwork: !sponsor && !localOnly && illustration && services.provider === "claude" && animateArtwork,
         }),
       });
       const data = await response.json();
@@ -238,28 +243,40 @@ export default function Home() {
         data.invitation.artworkMode = "panel";
       }
       update({
-        invitation: { ...data.invitation, calendar: draft.invitation.calendar },
+        invitation: { ...data.invitation, calendar: draft.invitation.calendar, timeZone: draft.invitation.timeZone },
         proof: data.proof,
         designProof: data.designProof ?? null,
         template: null,
         sample: false,
       });
       setTab("text");
+      const allowance = data.allowance ? t(
+        " المتبقي اليوم: " + data.allowance.remaining + " تصاميم و" + data.allowance.imagesRemaining + " صور.",
+        " Remaining today: " + data.allowance.remaining + " designs and " + data.allowance.imagesRemaining + " images.",
+      ) : "";
       setMessage(
-        data.motionWarning
-          ? t("جهز التصميم، لكن تعذّر توليد العنصر المتحرك. الخلفية ثابتة.", "The design is ready, but its animated foreground could not be generated. The background is static.")
+        (data.motionWarning
+          ? t("جهز التصميم، لكن تعذّر توليد العنصر المتحرك. الخلفية ثابتة.", "The design is ready. Some image layers could not be generated and have been hidden.")
           : data.warning
           ? t(
               "جهز النص والتصميم. تعذّر إنشاء الرسم الإضافي.",
-              "Your layout and text are ready, but the detailed artwork request failed.",
+              "Your layout and text are ready. Image generation failed or its daily allowance was reached.",
             )
           : t(
               "مسودتك جاهزة. راجعي الأسماء والتفاصيل قبل التحميل.",
-              "Your draft is ready. Review the names and details before downloading.",
-            ),
+              "Your draft is ready. Review its text and adjust individual objects under Layers.",
+            )) + allowance,
       );
     } catch (e) {
       const key = e instanceof Error ? e.message : "";
+      if (key === "sign_in") {
+        setMessage(t("سجّلي الدخول بحساب مؤكّد لاستخدام التوليد.", "Sign in with a confirmed account to generate your invitation."));
+        return;
+      }
+      if (key === "release_setup") {
+        setMessage(t("التوليد بانتظار اكتمال إعداد الخدمة. يمكنك استخدام القوالب.", "Generation is awaiting service setup. You can use the templates."));
+        return;
+      }
       if (key === "billing") {
         setMessage(sponsor
           ? t("يتطلب التوليد عبر Nebius رصيدًا. يمكنك اختيار قالب الآن.", "Nebius generation needs credit. You can still choose a template.")
@@ -269,8 +286,8 @@ export default function Home() {
       setMessage(
         key === "quota"
           ? t(
-              "وصلتِ للحد بالساعة. جرّبي لاحقًا.",
-              "Hourly generation limit reached. Try again later.",
+              "وصلتِ لحد التوليد اليومي. جرّبي غدًا.",
+              "Daily generation limit reached. Try again tomorrow.",
             )
           : key === "busy"
             ? t(
@@ -457,11 +474,10 @@ export default function Home() {
             onPalette={() => {
               if (busy) return;
               navigate("text");
-              requestAnimationFrame(() =>
-                document
-                  .querySelector<HTMLInputElement>(".swatch-grid input")
-                  ?.focus(),
-              );
+              requestAnimationFrame(() => {
+                window.dispatchEvent(new Event("dawat-open-style"));
+                document.querySelector(".controls")?.scrollIntoView({ block: "start" });
+              });
             }}
           />
           <div className="controls">
@@ -474,7 +490,7 @@ export default function Home() {
                   [
                     ["brief", "pen", t("من وصفك", "From a brief")],
                     ["templates", "grid", t("من قالب", "Templates")],
-                    ["text", "save", t("تعديل النص", "Edit text")],
+                    ["text", "save", t("تخصيص", "Customise")],
                   ] as [Tab, IconName, string][]
                 ).map(([id, icon, label]) => (
                   <button
@@ -542,6 +558,10 @@ export default function Home() {
                     ui={draft.ui}
                     selected={draft.template}
                     choose={choose}
+                    applyPersonal={style => {
+                      update({ invitation: { ...draft.invitation, ...style }, template: null, proof: null, designProof: null });
+                      setTab("text");
+                    }}
                   />
                 ) : (
                   <Editor

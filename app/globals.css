@@ -1483,3 +1483,65 @@ button, select, .account-page a { min-height: 44px; }
 }
 @keyframes toast-arrive { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes check-pop { 50% { transform: scale(1.18); } }
+
+.card-mat.shaped-paper {
+  background: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 10px 16px #20111955);
+}
+
+.editor-navigation {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-block: 20px;
+}
+.editor-navigation button {
+  padding: 12px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+  text-align: start;
+  background: #fffefa;
+}
+.editor-navigation button[aria-pressed=true] {
+  color: white;
+  background: var(--wine);
+  border-color: var(--wine);
+}
+.editor-section[hidden] { display: none; }
+.editor-section { padding-block: 4px 16px; }
+.editor-section .web-options, .editor-section .text-customisation { margin-block-start: 0; }
+.editor-section .palette-editor { margin-block-start: 24px; padding-block-start: 20px; }
+
+.artifact-editor { display: grid; gap: 16px; }
+.artifact-editor label, .artifact-editor details > label, .save-template label {
+  display: grid;
+  gap: 6px;
+  margin-block: 8px;
+}
+.artifact-list, .layer-nudges { display: flex; flex-wrap: wrap; gap: 8px; }
+.artifact-editor button, .save-template button, .personal-template button {
+  padding: 9px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+}
+.artifact-list button[aria-pressed=true] { color: white; background: var(--wine); }
+.artifact-editor fieldset { padding: 18px; border: 1px solid var(--edge); border-radius: 14px; min-width: 0; }
+.layer-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.layer-controls output { font-variant-numeric: tabular-nums; color: var(--muted); }
+.artifact-editor input[type=range] { width: 100%; min-height: 44px; accent-color: var(--wine); }
+.artifact-editor input:not([type=range]):not([type=checkbox]):not([type=color]), .artifact-editor select,
+.save-template input { min-height: 44px; width: 100%; padding: 10px; border: 1px solid var(--edge); border-radius: 8px; }
+.save-template { margin-block: 12px 20px; border-bottom: 1px solid var(--edge); padding-block: 10px; }
+.save-template summary { cursor: pointer; }
+.personal-template { display: flex; justify-content: space-between; gap: 12px; margin-block: 12px; }
+.personal-template > button:first-child { flex: 1; text-align: start; }
+.rsvp-settings fieldset { display: grid; gap: 14px; border-radius: 12px; }
+.rsvp-settings fieldset > label { display: grid; gap: 5px; }
+.rsvp-settings .check-label { display: flex; }
+.delete-invitation { margin-block-start: 20px; }
+.delete-invitation summary { cursor: pointer; }
+.account-footer { display: flex; gap: 20px; padding-top: 24px; margin-top: 24px; border-top: 1px solid var(--edge); }
+.privacy-copy p { margin-block: 14px; line-height: 1.9; }
+.privacy-copy h2 { margin-top: 26px; }
+.generation-budget { font-size: .8rem; line-height: 1.8; color: var(--muted); margin-block: 14px; }

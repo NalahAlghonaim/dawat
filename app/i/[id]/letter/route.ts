@@ -19,7 +19,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   let html = event?.guest_html ?? "";
   html = html.replace(/<script>([\s\S]*?)<\/script>/g, (tag, script: string) => {
     const hash = createHash("sha256").update(script).digest("base64");
-    return hash === allowedScript || hash === "5bOmH6OTtiA+KANzcFRUnMNuEDk6Zr29mrVx+IkEt7A=" ? "<script>" + guestScript + "</script>" : tag;
+    return hash === allowedScript || hash === "7MgcHAVMRznpuD0h8458pszIjgytIquTugIWqh2Wpu8=" || hash === "5bOmH6OTtiA+KANzcFRUnMNuEDk6Zr29mrVx+IkEt7A=" ? "<script>" + guestScript + "</script>" : tag;
   });
   html = html.replace(/<a ([^>]*?)href="([^"]*\/rsvp\/[^"]*)"([^>]*)>/g, (_tag, before: string, href: string, after: string) => {
     const attributes = (before + after).replace(/target="[^"]*"|class="[^"]*"/g, "");

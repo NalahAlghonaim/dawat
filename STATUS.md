@@ -81,3 +81,23 @@ Keyboard focus, labelled controls, low-contrast feedback, native dialog Escape/f
 Prepared a separate paper/envelope presentation shared by generated design settings, Canvas video and the hosted guest opening. The envelope colour is editable independently. The image model receives paper-only instructions for stationery, preserving lace and blank space and excluding baked envelope, seal and unsolicited props. The planner chooses stationery from the brief/references. Existing flattened artwork needs regeneration to obtain a separate paper layer.
 
 Removed the Riyadh label from the editor and guest text. The frosted loader now animates the same flower icon used by the logo. Added restrained card hover, checkbox feedback, notice entrance and preview title reveal, with reduced-motion guards. Builds, tests and paid generation remain reserved for the owner.
+
+## Paper silhouettes
+
+The design planner now chooses straight, rounded, arched, scalloped or a bounded custom path from the reference. Irregular image generation requests transparent space outside the paper and through lace holes. The renderer preserves that alpha across preview, PNG and guest posters, with a cut-edge mask for code-drawn paper. Video receives an opaque backdrop. Existing drafts default to a rectangle and the editor can override the selected edge. Envelope styling uses classic folds and an unmarked circular seal. Tests, builds and paid calls remain reserved for the owner.
+
+## Release usability pass
+
+The editor now has four focused sections: details, text and colours, paper and envelope, and guest page. Seal is opt-in and the guest dark-mode control and its script are removed. Cloud draft editing retains the invitation identity; a separate save-as-new action creates copies, and updating a published invitation is explicit. Password recovery is implemented using Supabase email delivery. Event calendar export and countdown resolve the selected IANA time zone, including daylight-saving offsets, and reject nonexistent local event times.
+
+Read-only release review found that public email signup/recovery still requires a custom SMTP sender, paid generation limits are process-local and need durable quotas before unrestricted public use, and current release changes need owner-run build, browser/accessibility checks and export/RSVP verification. These remain release requirements. No builds, tests, paid inference or external messages were executed.
+
+## Release essentials and five-layer templates
+
+Applied 20261212163057_release_controls.sql and 20261212164523_guest_privacy.sql through the signed-in production SQL editor. Both returned success. The schema now enforces plus-one limits, total attendance capacity, RSVP closing/deadlines and owner/guest data deletion. Capacity checks lock the event row before counting attendance. Quota reservations use locked per-day database counters, confirmed accounts and request identities, independent of Vercel instances. Defaults are 10 design attempts and 5 reserved image calls per account per UTC day, with a whole-site cap of 100 attempts and 50 image calls. Reservations are consumed by failed provider attempts too.
+
+The app prepares host controls, party totals, full CSV export with formula-safe cells, account reauthentication/deletion, individual invitation deletion, guest reply deletion, privacy disclosures, support tickets and the supplied Gmail support address. Signup confirmation resend and password recovery use Supabase's SMTP transport. The owner must create a Gmail App Password and finish SMTP configuration personally. No email or paid inference was sent.
+
+Claude now plans up to five visual artifacts, including generated paper artwork, with image artifacts separately opted in. Objects support translation, size, rotation, colour, opacity, visibility, lock, z-order and motion. Original motifs remain editable through the same controls. PNG, video, guest HTML and WhatsApp preview composite the resulting layers. Designs can be saved as reusable local templates, keeping event text separate.
+
+The database advisor was refreshed after the schema changes. No error was reported. Warnings included existing unrelated public definer functions and anonymous-policy heuristics. The new protected definer functions reside in the unexposed dawat_private schema. No application tests, builds or provider calls were run, following the owner's testing boundary. Application changes remain local and unpushed.

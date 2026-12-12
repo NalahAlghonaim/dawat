@@ -217,18 +217,19 @@ export function BriefPanel({
               onChange={event => setIllustration(event.target.checked)} />
             <span>
               {t("إضافة رسم خاص", "Add a custom illustration")}
-              <small>{t("توليد صورة إضافية من وصفك ومراجعك.", "Generate an extra image from your brief and references.")}</small>
+              <small>{t("توليد صورة إضافية من وصفك ومراجعك.", "Generate paper artwork from your brief and references. Additional image layers are optional.")}</small>
             </span>
           </label>
-          {illustration && !sponsor && services.provider === "claude" && draft.format !== "image" && (
+          {illustration && !sponsor && services.provider === "claude" && (
             <label className="check-label">
               <input type="checkbox" checked={animateArtwork}
                 onChange={event => setAnimateArtwork(event.target.checked)} />
-              {t("تحريك عنصر مستقل · صورتان", "Animate a separate detail · two images")}
+              {t("السماح بطبقات صور إضافية · حتى خمس صور إجمالًا", "Allow additional image layers · up to five images total")}
             </label>
           )}
         </div>
       )}
+      <p className="generation-budget">{t("التوليد يحتاج حسابًا مؤكّدًا. الحد اليومي ١٠ تصاميم و٥ صور للحساب. تستهلك المحاولات الفاشلة الحصة المحجوزة.", "Generation requires a confirmed account. Daily allowance is 10 designs and 5 images per account. Failed attempts use their reserved allowance.")} <a href={"/sign-in?lang=" + draft.ui}>{t("دخول", "Sign in")}</a></p>
       <div className="generate-row">
         <button className="primary"
           disabled={busy || uploading || draft.brief.trim().length < 4 || (sponsor ? !services.nebius : services.provider === "unavailable")}

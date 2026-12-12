@@ -9,25 +9,6 @@ export const guestStyle = `
   --line: #b6a999;
   --panel: #fbf7f0;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    color-scheme: dark;
-    --desk: #292527;
-    --text: #f3e9db;
-    --line: #786b68;
-    --panel: #322d30;
-  }
-}
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --desk: #292527;
-  --text: #f3e9db;
-  --line: #786b68;
-  --panel: #322d30;
-}
-:root[data-theme="light"] {
-  color-scheme: light;
-}
 body {
   margin: 0;
   background:
@@ -352,6 +333,11 @@ body[data-motif=petals] .mail:before, body[data-motif=jasmine] .mail:before { bo
 }
 @keyframes paper-emerge { from { opacity: .25; transform: translateY(40px); } to { opacity: 1; transform: none; } }
 
+.seal { inline-size: 2.3rem; border-radius: 50%; border: 1px solid color-mix(in srgb, var(--envelope) 70%, white); box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--envelope) 92%, white), 0 2px 3px #21101630; }
+.mail:before { border-radius: 2px; }
+.note { border-width: 1px; }
+.poster { box-shadow: none; filter: drop-shadow(0 8px 15px #21192322); }
+
 `;
 export const guestScript = `
 const root = document.documentElement;
@@ -386,19 +372,6 @@ document.querySelectorAll(".rsvp-trigger").forEach(link => {
     }
   });
 });
-const theme = document.querySelector(".theme");
-theme.hidden = false;
-theme.onclick = () => {
-  const dark = root.dataset.theme
-    ? root.dataset.theme === "dark"
-    : matchMedia("(prefers-color-scheme:dark)").matches;
-  root.dataset.theme = dark ? "light" : "dark";
-  theme.setAttribute("aria-pressed", String(!dark));
-};
-theme.setAttribute(
-  "aria-pressed",
-  String(matchMedia("(prefers-color-scheme:dark)").matches),
-);
 const clock = document.querySelector(".countdown");
 if (clock) {
   const target = Date.parse(clock.dataset.start);

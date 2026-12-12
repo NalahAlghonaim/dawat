@@ -156,7 +156,7 @@ export function Preview({
     function tick(now: number) {
       const sec = (now - start) / 1000;
       if (!held) drawFrame(canvas!, layers!, reduced ? revealSeconds : sec);
-      held = reduced || (!layers!.foreground && sec >= revealSeconds);
+      held = reduced || (!layers!.foreground && !layers!.artifacts?.length && sec >= revealSeconds);
       if (sec < duration) frame = requestAnimationFrame(tick);
       else stop();
     }
@@ -220,7 +220,7 @@ export function Preview({
       </div>
       <div className="desk" aria-busy={!!loadingLabel}>
         <div className="envelope" aria-hidden="true" />
-        <div className="card-mat">
+        <div className={"card-mat" + (inv.design.paperShape && inv.design.paperShape !== "rectangle" ? " shaped-paper" : "")}>
           <canvas
             width={WIDTH}
             height={HEIGHT}

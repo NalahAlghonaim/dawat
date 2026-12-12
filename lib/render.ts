@@ -4,6 +4,7 @@ import {
   type Design,
   type Invitation,
 } from "./invitation";
+import { paperOutline } from "./paper";
 import { loadImage } from "./references";
 import { compositionFields, type ArtworkMotion } from "./composition";
 export const WIDTH = 1080,
@@ -15,6 +16,9 @@ type Ctx = CanvasRenderingContext2D;
 export type Layers = {
   paper: string;
   envelope?: string;
+  showSeal?: boolean;
+  paperMask?: HTMLCanvasElement;
+  artifacts?: { surface: HTMLCanvasElement; motion: Pick<ArtworkMotion, "kind" | "glow">; colour: string }[];
   art: HTMLCanvasElement;
   names: HTMLCanvasElement;
   wording: HTMLCanvasElement;
@@ -452,7 +456,14 @@ export async function makeLayers(
         h,
       );
     } else {
-      c.drawImage(img, 0, 0, W, H);
+      const transform = inv.artworkTransform ?? { x: W / 2, y: H / 2, scale: 1, rotation: 0, opacity: 1 };
+      c.save();
+      c.translate(transform.x, transform.y);
+      c.rotate(transform.rotation * Math.PI / 180);
+      c.scale(transform.scale, transform.scale);
+      c.globalAlpha = transform.opacity;
+      c.drawImage(img, -W / 2, -H / 2, W, H);
+      c.restore();
       if (d.tintArtwork) {
         c.fillStyle = d.paper;
         c.globalAlpha = 0.3;
@@ -584,7 +595,59 @@ export async function makeLayers(
     surface.ctx.drawImage(source, motion.x - drawnWidth / 2, motion.y - drawnHeight / 2, drawnWidth, drawnHeight);
     foreground = { surface: surface.canvas, motion, colour: d.accent };
   }
+  let paperMask: HTMLCanvasElement | undefined;
+  const outline = paperOutline(d);
+  if (outline) {
+    const mask = layer(width);
+    if (inv.artwork && inv.artworkMode !== "panel") {
+      mask.ctx.drawImage(art.canvas, 0, 0, W, H);
+      const sample = mask.ctx.getImageData(0, 0, 1, 1).data;
+      if (sample[3] > 240) {
+        mask.ctx.globalCompositeOperation = "destination-in";
+        mask.ctx.fill(new Path2D(outline));
+      }
+    } else mask.ctx.fill(new Path2D(outline));
+    paperMask = mask.canvas;
+    for (const surface of [art, heading, names, wording, details]) {
+      surface.ctx.globalCompositeOperation = "destination-in";
+      surface.ctx.drawImage(paperMask, 0, 0, W, H);
+      surface.ctx.globalCompositeOperation = "source-over";
+    }
+  }
+  const artifacts: NonNullable<Layers["artifacts"]> = [];
+  for (const artifact of (inv.artifacts ?? []).slice(0, inv.artwork ? 4 : 5)) {
+    if (artifact.hidden || artifact.opacity <= 0 || (artifact.kind === "image" && !artifact.image)) continue;
+    const surface = layer(width);
+    const context = surface.ctx;
+    context.translate(artifact.x, artifact.y);
+    context.rotate(artifact.rotation * Math.PI / 180);
+    context.globalAlpha = artifact.opacity;
+    context.strokeStyle = artifact.colour;
+    context.fillStyle = artifact.colour;
+    if (artifact.kind === "image" && artifact.image) {
+      const image = await imageFor(artifact.image);
+      const scale = Math.min(artifact.width / image.width, artifact.height / image.height);
+      context.drawImage(image, -image.width * scale / 2, -image.height * scale / 2, image.width * scale, image.height * scale);
+    } else if (artifact.kind === "vector") {
+      context.scale(artifact.width / W, artifact.height / H);
+      context.translate(-W / 2, -H / 2);
+      context.lineWidth = 1.5;
+      context.stroke(new Path2D(artifact.path));
+    } else if (artifact.motif === "garden") {
+      context.drawImage(await gardenMask(), -artifact.width / 2, -artifact.height / 2, artifact.width, artifact.height);
+      context.globalCompositeOperation = "source-in";
+      context.fillRect(-W, -H, W * 2, H * 2);
+    } else {
+      context.scale(artifact.width / 400, artifact.height / 260);
+      context.translate(-270, -790);
+      ornaments(context, { ...d, accent: artifact.colour, motif: artifact.motif });
+    }
+    artifacts.push({ surface: surface.canvas, colour: artifact.colour, motion: { kind: artifact.motion, glow: false } });
+  }
   return {
+    artifacts,
+    showSeal: d.showSeal,
+    paperMask,
     paper: d.paper,
     envelope: d.presentation === "stationery" ? d.envelopeColour ?? d.accent : undefined,
     foreground,
@@ -611,6 +674,7 @@ export function drawFrame(
   const ctx = canvas.getContext("2d")!;
   const w = canvas.width,
     h = canvas.height;
+  ctx.clearRect(0, 0, w, h);
   if (layers.envelope && stationery && seconds < revealSeconds) {
     const progress = reveal(seconds, 0.65, 2.65);
     ctx.fillStyle = layers.envelope;
@@ -649,10 +713,23 @@ export function drawFrame(
     ctx.strokeStyle = "#ffffff22";
     ctx.lineWidth = Math.max(1, w / 540);
     ctx.stroke();
+    if (layers.showSeal) {
+      ctx.beginPath();
+      ctx.arc(w * 0.5, top + h * 0.18, w * 0.033, 0, Math.PI * 2);
+      ctx.fillStyle = layers.envelope;
+      ctx.fill();
+      ctx.strokeStyle = "#ffffff40";
+      ctx.stroke();
+    }
     return;
   }
   ctx.fillStyle = layers.paper;
   ctx.fillRect(0, 0, w, h);
+  if (layers.paperMask) {
+    ctx.globalCompositeOperation = "destination-in";
+    ctx.drawImage(layers.paperMask, 0, 0, w, h);
+    ctx.globalCompositeOperation = "source-over";
+  }
   function paint(
     surface: HTMLCanvasElement,
     start: number,
@@ -665,8 +742,8 @@ export function drawFrame(
     ctx.drawImage(surface, 0, (1 - amount) * h * lift, w, h);
   }
   paint(layers.art, -0.55, 1.8, 0);
-  if (layers.foreground) {
-    const { surface, motion, colour } = layers.foreground;
+  for (const visual of [...(layers.foreground ? [layers.foreground] : []), ...(layers.artifacts ?? [])]) {
+    const { surface, motion, colour } = visual;
     const entrance = reveal(seconds, 0.1, 2.8);
     const lift = motion.kind === "descend" ? -(1 - entrance) * h * 0.3
       : motion.kind === "float" ? Math.sin(seconds * Math.PI / 3) * h * 0.006 : 0;
@@ -689,6 +766,6 @@ export function poster(layers: Layers, includeForeground = true) {
   const canvas = document.createElement("canvas");
   canvas.width = layers.art.width;
   canvas.height = layers.art.height;
-  drawFrame(canvas, includeForeground ? layers : { ...layers, foreground: undefined });
+  drawFrame(canvas, includeForeground ? layers : { ...layers, foreground: undefined, artifacts: [] });
   return canvas;
 }

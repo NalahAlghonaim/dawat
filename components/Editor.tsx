@@ -1,3 +1,6 @@
+import { ArtifactEditor } from "./ArtifactEditor";
+import { SaveTemplate } from "./SaveTemplate";
+import { useEffect, useState } from "react";
 import { editableComposition, moveMotifText } from "../lib/composition";
 import { TonePicker } from "./TonePicker";
 import { CompositionEditor } from "./CompositionEditor";
@@ -32,6 +35,13 @@ export function Editor({
   tone: GuestTone;
   onTone?: (tone: GuestTone) => void;
 }) {
+  const [section, setSection] = useState("content");
+  useEffect(() => {
+    function openStyle() { setSection("style"); }
+    window.addEventListener("dawat-open-style", openStyle);
+    return () => window.removeEventListener("dawat-open-style", openStyle);
+  }, []);
+  useEffect(() => { if (format !== "web" && section === "guest") setSection("content"); }, [format, section]);
   const t = (a: string, e: string) => (ui === "ar" ? a : e);
   const fields = [
     ["title", "عنوان الدعوة", "Invitation heading"],
@@ -49,7 +59,7 @@ export function Editor({
   return (
     <div className="editor-fields">
       <div className="field-top">
-        <h2>{t("نص الدعوة", "Invitation text")}</h2>
+        <h2>{t("تخصيص الدعوة", "Customise invitation")}</h2>
         <select
           aria-label={t("لغة الدعوة", "Invitation language")}
           value={inv.language}
@@ -59,12 +69,22 @@ export function Editor({
           <option value="en">English</option>
         </select>
       </div>
+      <div className="editor-navigation" role="group" aria-label={t("أقسام التعديل", "Editing sections")}>
+        {[
+          ["content", t("التفاصيل", "Details")],
+          ["style", t("النص والألوان", "Text & colours")],
+          ["paper", t("الورق والظرف", "Paper & envelope")],
+          ["layers", t("الطبقات", "Layers")],
+          ...(format === "web" ? [["guest", t("صفحة الضيف", "Guest page")]] : []),
+        ].map(([key, label]) => <button key={key} type="button" aria-pressed={section === key}
+          onClick={() => setSection(key)}>{label}</button>)}
+      </div>
+      <SaveTemplate invitation={inv} language={ui} />
+      <div className="editor-section" hidden={section !== "layers"}>
+        <ArtifactEditor invitation={inv} language={ui} change={onChange} />
+      </div>
+      <div className="editor-section" hidden={section !== "content"}>
       {onTone && <TonePicker ui={ui} tone={tone} onChange={onTone} />}
-      <details className="text-customisation" open>
-        <summary>{t("تنسيق كل نص", "Style each text block")}</summary>
-        <CompositionEditor language={ui} paper={inv.design.paper} ink={inv.design.ink} composition={editableComposition(inv.design)}
-          change={composition => onChange({ ...inv, design: { ...inv.design, composition } })} />
-      </details>
       <div className="fields-grid">
         {fields.map(([k, ar, en]) => (
           <label className={["date", "time"].includes(k) ? "" : "wide"} key={k}>
@@ -108,6 +128,12 @@ export function Editor({
             )}
           </label>
         ))}
+        <label className="wide">{t("المنطقة الزمنية للمناسبة", "Event time zone")}
+          <select value={inv.timeZone ?? "Asia/Riyadh"} onChange={event => onChange({ ...inv, timeZone: event.target.value })}>
+            {Array.from(new Set([inv.timeZone ?? "Asia/Riyadh", "Asia/Riyadh", "Asia/Dubai", "Europe/Paris", "Europe/London", "America/New_York", "America/Los_Angeles", "UTC",
+              ...(typeof Intl.supportedValuesOf === "function" ? Intl.supportedValuesOf("timeZone") : [])])).map(zone => <option key={zone} value={zone}>{zone.replaceAll("_", " ")}</option>)}
+          </select>
+        </label>
         <label className="wide calendar-format">
           {t("التقويم على الدعوة", "Calendar on the invitation")}
           <select value={inv.calendar ?? "gregory"}
@@ -121,30 +147,13 @@ export function Editor({
           </small>}
         </label>
       </div>
-      <section className="web-options">
-        <h3>{t("الورق والظرف", "Paper and envelope")}</h3>
-        <label>{t("شكل الدعوة", "Presentation")}
-          <select value={inv.design.presentation ?? "card"} onChange={event => onChange({ ...inv, design: { ...inv.design, presentation: event.target.value as Design["presentation"] } })}>
-            <option value="card">{t("بطاقة", "Card")}</option>
-            <option value="stationery">{t("ورقة تخرج من ظرف", "Paper slides out of an envelope")}</option>
-          </select>
-        </label>
-        <label>{t("لون الظرف", "Envelope colour")}<input type="color" value={inv.design.envelopeColour ?? inv.design.accent} onChange={event => onChange({ ...inv, design: { ...inv.design, envelopeColour: event.target.value } })} /></label>
-      </section>
-      {format === "web" && <section className="web-options">
-        <h3>{t("تجربة الضيف", "Guest experience")}</h3>
-        <label>{t("طريقة فتح الدعوة", "Opening style")}
-          <select value={inv.opening ?? "envelope"} onChange={event => onChange({ ...inv, opening: event.target.value as Invitation["opening"] })}>
-            <option value="envelope">{t("ظرف", "Envelope")}</option>
-            <option value="reveal">{t("بطاقة تنكشف", "Card reveal")}</option>
-            <option value="curtain">{t("ستائر", "Curtains")}</option>
-            <option value="build">{t("تظهر بالتدريج", "Build up")}</option>
-          </select>
-        </label>
-        <label className="check-label"><input type="checkbox" checked={inv.showCalendar !== false} onChange={event => onChange({ ...inv, showCalendar: event.target.checked })} />{t("إضافة للتقويم", "Add to calendar")}</label>
-        <label className="check-label"><input type="checkbox" checked={inv.showLocation !== false} onChange={event => onChange({ ...inv, showLocation: event.target.checked })} />{t("إظهار الموقع", "Show location")}</label>
-        <label>{t("رابط الموقع (اختياري)", "Location link (optional)")}<input type="url" dir="ltr" placeholder="https://maps.google.com/…" value={inv.locationUrl ?? ""} onChange={event => onChange({ ...inv, locationUrl: event.target.value })} /></label>
-      </section>}
+      </div>
+      <div className="editor-section" hidden={section !== "style"}>
+      <details className="text-customisation" open>
+        <summary>{t("تنسيق كل نص", "Style each text block")}</summary>
+        <CompositionEditor language={ui} paper={inv.design.paper} ink={inv.design.ink} composition={editableComposition(inv.design)}
+          change={composition => onChange({ ...inv, design: { ...inv.design, composition } })} />
+      </details>
       <section
         className="palette-editor"
         aria-label={t("ألوان الدعوة", "Invitation colours")}
@@ -328,6 +337,46 @@ export function Editor({
         )}
 
       </details>
+      </div>
+      <div className="editor-section" hidden={section !== "paper"}>
+      <section className="web-options">
+        <h3>{t("الورق والظرف", "Paper and envelope")}</h3>
+        <label>{t("شكل الدعوة", "Presentation")}
+          <select value={inv.design.presentation ?? "card"} onChange={event => onChange({ ...inv, design: { ...inv.design, presentation: event.target.value as Design["presentation"] } })}>
+            <option value="card">{t("بطاقة", "Card")}</option>
+            <option value="stationery">{t("ورقة تخرج من ظرف", "Paper slides out of an envelope")}</option>
+          </select>
+        </label>
+        <label>{t("حواف الورق", "Paper edges")}
+          <select value={inv.design.paperShape ?? "rectangle"} onChange={event => onChange({ ...inv, design: { ...inv.design, paperShape: event.target.value as Design["paperShape"] } })}>
+            <option value="rectangle">{t("مستقيمة", "Straight")}</option>
+            <option value="rounded">{t("زوايا مستديرة", "Rounded")}</option>
+            <option value="arch">{t("قوس", "Arched")}</option>
+            <option value="scalloped">{t("حواف متموجة", "Scalloped")}</option>
+            {inv.design.paperPath && <option value="custom">{t("حواف من المرجع", "Custom reference edge")}</option>}
+          </select>
+        </label>
+        <label className="check-label"><input type="checkbox" checked={Boolean(inv.design.showSeal)}
+          onChange={event => onChange({ ...inv, design: { ...inv.design, showSeal: event.target.checked } })} />{t("إضافة ختم دائري", "Add a plain round seal")}</label>
+        <label>{t("لون الظرف", "Envelope colour")}<input type="color" value={inv.design.envelopeColour ?? inv.design.accent} onChange={event => onChange({ ...inv, design: { ...inv.design, envelopeColour: event.target.value } })} /></label>
+      </section>
+      </div>
+      <div className="editor-section" hidden={section !== "guest"}>
+      {format === "web" && <section className="web-options">
+        <h3>{t("تجربة الضيف", "Guest experience")}</h3>
+        <label>{t("طريقة فتح الدعوة", "Opening style")}
+          <select value={inv.opening ?? "envelope"} onChange={event => onChange({ ...inv, opening: event.target.value as Invitation["opening"] })}>
+            <option value="envelope">{t("ظرف", "Envelope")}</option>
+            <option value="reveal">{t("بطاقة تنكشف", "Card reveal")}</option>
+            <option value="curtain">{t("ستائر", "Curtains")}</option>
+            <option value="build">{t("تظهر بالتدريج", "Build up")}</option>
+          </select>
+        </label>
+        <label className="check-label"><input type="checkbox" checked={inv.showCalendar !== false} onChange={event => onChange({ ...inv, showCalendar: event.target.checked })} />{t("إضافة للتقويم", "Add to calendar")}</label>
+        <label className="check-label"><input type="checkbox" checked={inv.showLocation !== false} onChange={event => onChange({ ...inv, showLocation: event.target.checked })} />{t("إظهار الموقع", "Show location")}</label>
+        <label>{t("رابط الموقع (اختياري)", "Location link (optional)")}<input type="url" dir="ltr" placeholder="https://maps.google.com/…" value={inv.locationUrl ?? ""} onChange={event => onChange({ ...inv, locationUrl: event.target.value })} /></label>
+      </section>}
+      </div>
     </div>
   );
 }

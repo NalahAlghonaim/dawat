@@ -6,9 +6,7 @@ export const runtime = "nodejs";
 
 const headers = { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" };
 
-function embeddedWebp(html: string, className: string) {
-  const tag = html.match(new RegExp('<img class="' + className + '"[^>]*>'))?.[0];
-  if (!tag) return null;
+function embeddedWebp(tag: string) {
   const match = /\bsrc="data:image\/webp;base64,([A-Za-z0-9+/=]+)"/.exec(tag);
   if (!match) return null;
   const bytes = Buffer.from(match[1], "base64");
@@ -22,16 +20,17 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
     const event = await publishedInvitation(id, true);
     const html = event?.guest_html;
     if (!html) return new Response(null, { status: 404, headers });
-    const base = embeddedWebp(html, "poster");
+    const base = embeddedWebp(html.match(/<img class="poster"[^>]*>/)?.[0] ?? "");
     if (!base) return new Response(null, { status: 404, headers });
     const sharp = getSharp(undefined, undefined);
     const options = { limitInputPixels: 4_000_000 };
     const card = sharp(base, options).resize(450, 800);
-    const foreground = embeddedWebp(html, "guest-art");
-    if (foreground) {
-      const overlay = await sharp(foreground, options).resize(450, 800).png().toBuffer();
-      card.composite([{ input: overlay }]);
+    const overlays: { input: Buffer }[] = [];
+    for (const match of Array.from(html.matchAll(/<img class="guest-art"[^>]*>/g)).slice(0, 5)) {
+      const foreground = embeddedWebp(match[0]);
+      if (foreground) overlays.push({ input: await sharp(foreground, options).resize(450, 800).png().toBuffer() });
     }
+    if (overlays.length) card.composite(overlays);
     const framed = await card.png().toBuffer();
     const background = /--paper:(#[\da-f]{6})/i.exec(html)?.[1] ?? "#f8f4ee";
     const jpeg = await sharp(framed).extend({ top: 0, bottom: 0, left: 75, right: 75, background }).jpeg({ quality: 78 }).toBuffer();

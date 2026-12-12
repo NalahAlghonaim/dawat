@@ -1,8 +1,11 @@
-import { motifTextOffset, parseComposition, type ArtworkMotion, type TextPlacement } from "./composition";
+import { artifactSchema, parseArtifacts } from "./artifacts";
+import { motifTextOffset, parseComposition, validDrawingPath, type ArtworkMotion, type TextPlacement } from "./composition";
 import { groundInvitation, invitationFields, invitationInstructions, type Brief } from "./generation";
 import type { Design, Language } from "./invitation";
 
 const styleFields = {
+  paperShape: { type: "string", enum: ["rectangle", "rounded", "arch", "scalloped", "custom"] },
+  paperPath: { type: "string" },
   presentation: { type: "string", enum: ["card", "stationery"] },
   envelopeColour: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
   arrangement: { type: "string", enum: ["classic", "editorial", "verse"] },
@@ -16,12 +19,13 @@ const imageFields = {
   background: { type: "string" },
 };
 const motionFields = {
-  foreground: { type: "string" },
   motion: { type: "string", enum: ["still", "descend", "float", "pulse"] },
   glow: { type: "boolean" },
 };
 const instructions = [
   invitationInstructions,
+  "Plan the smallest useful set of independently editable visual artifacts, up to the supplied maxArtifacts count. The background paper consumes one slot when image generation is enabled, leaving up to four decorative artifacts. Each artifact is a distinct visible object, not a text field. Use motif for a studio illustration, vector for an original safe path, and image for detailed isolated imagery only when images are enabled and motionRequested is true. One or two carefully chosen artifacts are usually sufficient. A plain design can have no extra artifacts. Do not fill the limit for its own sake. Keep names and wording clear. Give each artifact a short label in the invitation language. x/y are its centre on a 540x960 page. Vectors use M L C Q Z coordinates on a 540x960 local canvas and are drawn into the width/height frame. Motifs fill their frame. Image prompts describe only the isolated object on transparency. A border belongs to the paper; never duplicate it as floating pieces.",
+  "Analyse the outer physical silhouette of the paper independently of the ink or lace printed on it. Set paperShape rectangle for straight cut edges, rounded for rounded corners, arch for an arch top, scalloped for repeated cutwork, and custom for an irregular outline supported by the reference. For custom return paperPath as one closed SVG path using only M L C Q Z absolute commands in the 540 by 960 page. Keep every coordinate between x=8..532 and y=8..952, leave a broad writing area x=65..475 y=80..880, and use at most 1200 characters. Other shapes use an empty paperPath. Never invent a die cut when the source has straight edges. Include the same silhouette and transparent outside edge in the image direction.",
   "Inspect the actual pixels before choosing the design. Identify visible objects and their relationship: writing surface, attached border, envelope, flap, seal, backdrop and any separate ornament. Distinguish an object from a printed decoration and distinguish the paper colour from the envelope colour. Infer stationery presentation whenever a card visibly overlaps an envelope, even if the host does not describe it. Respect palette-only references by using their colours only. If multiple references disagree, follow their individual roles and the host notes.",
   "When referenceDescription is requested, describe only the visible materials, colours, border construction, object boundaries and layering relevant to those reference roles in at most 100 words. Do not include names, wording, venues or dates. The image artist receives this description together with the actual reference images. Describe the blank paper as the output asset, keeping the separate envelope out of that asset.",
   "Match the reference literally in visual restraint: keep the same plain areas, ornament density, material and colour relationships. Never invent bows, flowers, gold sprays, ornate frames or textures missing from the reference or host brief. When the reference or brief shows paper emerging from an envelope, choose presentation stationery and set envelopeColour independently from the paper colour. The artwork layer is ONLY the blank paper with its lace or cutwork edges. The app draws and animates the envelope separately. Keep the complete paper rectangle inside the page and reserve its central field for editable type.",
@@ -63,15 +67,17 @@ export async function designWithClaude(brief: Brief, signal: AbortSignal) {
   const fields = {
     ...invitationFields,
     ...styleFields,
+    artifacts: artifactSchema,
     ...(animateMotif ? { ornamentMotion: motionFields.motion, ornamentGlow: motionFields.glow } : {}),
     ...(brief.illustration ? imageFields : {}),
-    ...(brief.animateArtwork ? motionFields : {}),
+
   };
   const content: unknown[] = [{
     type: "text",
     text: JSON.stringify({
       host: brief.prompt, language: brief.language, format: brief.format,
-      tone: brief.tone ?? "plural",
+      tone: brief.tone ?? "plural", maxArtifacts: (brief.maxArtifacts ?? 5) - (brief.illustration ? 1 : 0),
+      imagesEnabled: brief.illustration, motionRequested: brief.animateArtwork,
       references: brief.refs.map(({ focus, note, balance, colours }) => ({ focus, note, balance, colours })),
     }),
   }];
@@ -94,7 +100,7 @@ export async function designWithClaude(brief: Brief, signal: AbortSignal) {
     },
     body: JSON.stringify({
       model: process.env.ANTHROPIC_INVITATION_MODEL || "claude-haiku-5-5",
-      max_tokens: brief.illustration ? 1800 : 1100,
+      max_tokens: brief.illustration ? 4200 : 3400,
       system: [{ type: "text", text: instructions, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content }],
       output_config: {
@@ -115,9 +121,16 @@ export async function designWithClaude(brief: Brief, signal: AbortSignal) {
     .map((block: { text: string }) => block.text).join("");
   const plan = JSON.parse(text);
   const { design, facts } = groundInvitation(brief, plan);
+  const artifacts = parseArtifacts(plan.artifacts, (brief.maxArtifacts ?? 5) - (brief.illustration ? 1 : 0), brief.illustration && Boolean(brief.animateArtwork));
   if (!["classic", "editorial", "verse"].includes(plan.arrangement) ||
       !["simple", "frame", "ornament"].includes(plan.finish)) throw Error("design_style");
   design.finish = brief.illustration ? "simple" : plan.finish;
+  design.paperShape = ["rounded", "arch", "scalloped", "custom"].includes(plan.paperShape) ? plan.paperShape : "rectangle";
+  if (design.paperShape === "custom") {
+    if (typeof plan.paperPath === "string" && plan.paperPath.length <= 1200 && validDrawingPath(plan.paperPath) && plan.paperPath.trim().endsWith("Z"))
+      design.paperPath = plan.paperPath;
+    else design.paperShape = "rectangle";
+  }
   design.presentation = plan.presentation === "stationery" ? "stationery" : "card";
   design.envelopeColour = /^#[a-f0-9]{6}$/i.test(plan.envelopeColour) ? plan.envelopeColour : design.accent;
   if (animateMotif && ["still", "descend", "float", "pulse"].includes(plan.ornamentMotion)) {
@@ -125,17 +138,17 @@ export async function designWithClaude(brief: Brief, signal: AbortSignal) {
     design.ornamentGlow = plan.ornamentGlow === true;
   }
   const motion: ArtworkMotion = {
-    kind: brief.animateArtwork ? plan.motion : "still",
-    glow: brief.animateArtwork ? plan.glow : false,
+    kind: "still",
+    glow: false,
     x: 270, y: design.layout === "crown" ? 153 : 800, width: 390, height: 250,
   };
   const composition = {
     text: layoutText(design, plan, brief.language),
     decoration: [],
-    useMotif: true,
+    useMotif: artifacts.length === 0,
     artDirection: brief.illustration ? {
       background: [String(plan.referenceDescription ?? "").slice(0, 900), String(plan.background ?? "").slice(0, 1400)].filter(Boolean).join("\n"),
-      foreground: brief.animateArtwork ? plan.foreground : "",
+      foreground: artifacts.filter(artifact => artifact.kind === "image").map(artifact => artifact.prompt).join("; ").slice(0, 1700),
       motion,
     } : undefined,
   };
@@ -146,7 +159,7 @@ export async function designWithClaude(brief: Brief, signal: AbortSignal) {
   if (!usage || ![usage.input_tokens, usage.output_tokens, cacheWrite, cacheRead]
     .every(value => Number.isInteger(value) && value >= 0)) throw Error("designer_usage");
   return {
-    design, facts, proof: null,
+    design, facts, artifacts, proof: null,
     designProof: {
       model: result.model as string,
       latencyMs: Math.round(performance.now() - start),

@@ -7,7 +7,10 @@ import { signInDestination } from "../../lib/invitation-links";
 
 export default function SignIn() {
   const { language, t } = useAccountLanguage();
+  const [email, setEmail] = useState("");
   const [signup, setSignup] = useState(false);
+  const [reset, setReset] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const [guestReturn, setGuestReturn] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -18,9 +21,11 @@ export default function SignIn() {
     const params = new URLSearchParams(location.search);
     const lang = params.get("lang") === "en" ? "en" : "ar";
     const destination = signInDestination(location.search, lang);
+    const recovery = params.get("recovery") === "1";
+    setRecovering(recovery);
     if (destination.startsWith("/rsvp/")) setGuestReturn(destination);
     client.auth.getUser().then(({ data: { user } }) => {
-      if (alive && user && !user.is_anonymous) location.replace(destination);
+      if (alive && user && !user.is_anonymous && !recovery) location.replace(destination);
     }).catch(() => {});
     return () => { alive = false; };
   }, []);
@@ -40,6 +45,19 @@ export default function SignIn() {
       const callback = new URL("/sign-in", location.origin);
       callback.searchParams.set("lang", language);
       callback.searchParams.set("next", destination);
+      if (recovering) {
+        const { error } = await client.auth.updateUser({ password: credentials.password });
+        if (error) throw error;
+        location.replace(destination);
+        return;
+      }
+      if (reset) {
+        callback.searchParams.set("recovery", "1");
+        const { error } = await client.auth.resetPasswordForEmail(credentials.email, { redirectTo: callback.href });
+        if (error) throw error;
+        setMessage(t("إذا كان البريد مسجّلًا، ستصلك رسالة لاستعادة كلمة المرور.", "If this email has an account, you’ll receive a password reset link."));
+        return;
+      }
       const result = signup
         ? await client.auth.signUp({ ...credentials, options: { emailRedirectTo: callback.href } })
         : await client.auth.signInWithPassword(credentials);
@@ -60,15 +78,28 @@ export default function SignIn() {
   }
   return <AccountShell language={language}>
     <section className="account-card">
-      <h1>{signup ? t("حساب جديد", "Create an account") : t("تسجيل الدخول", "Sign in")}</h1>
+      <h1>{recovering ? t("كلمة مرور جديدة", "Set a new password") : reset ? t("استعادة كلمة المرور", "Reset password") : signup ? t("حساب جديد", "Create an account") : t("تسجيل الدخول", "Sign in")}</h1>
       <form onSubmit={submit}>
-        <label>{t("البريد الإلكتروني", "Email")}<input name="email" type="email" autoComplete="email" dir="ltr" required /></label>
-        <label>{t("كلمة المرور", "Password")}<input name="password" type="password" minLength={8} autoComplete={signup ? "new-password" : "current-password"} required /></label>
-        <button className="primary" disabled={busy}>{busy ? t("لحظة…", "Please wait…") : signup ? t("إنشاء الحساب", "Create account") : t("دخول", "Sign in")}</button>
+        {!recovering && <label>{t("البريد الإلكتروني", "Email")}<input name="email" value={email} onChange={event => setEmail(event.target.value)} type="email" autoComplete="email" dir="ltr" required /></label>}
+        {!reset && <label>{t("كلمة المرور", "Password")}<input name="password" type="password" minLength={8} autoComplete={signup || recovering ? "new-password" : "current-password"} required /></label>}
+        <button className="primary" disabled={busy}>{busy ? t("لحظة…", "Please wait…") : recovering ? t("حفظ كلمة المرور", "Save password") : reset ? t("إرسال رابط الاستعادة", "Send reset link") : signup ? t("إنشاء الحساب", "Create account") : t("دخول", "Sign in")}</button>
       </form>
-      <button disabled={busy} onClick={() => { setSignup(!signup); setMessage(""); }}>
+      {signup && <button disabled={busy || !email.trim()} onClick={async () => {
+        setBusy(true); setMessage("");
+        try {
+          const callback = new URL("/sign-in", location.origin);
+          callback.searchParams.set("lang", language);
+          callback.searchParams.set("next", signInDestination(location.search, language));
+          const result = await supabase()!.auth.resend({ type: "signup", email, options: { emailRedirectTo: callback.href } });
+          if (result.error) throw result.error;
+          setMessage(t("إذا كان الحساب بانتظار التأكيد، ستصلك رسالة جديدة.", "If your account is awaiting confirmation, you’ll receive a new email."));
+        } catch { setMessage(t("تعذّر إعادة الإرسال الآن. حاولي لاحقًا.", "The email could not be resent. Try again later.")); }
+        finally { setBusy(false); }
+      }}>{t("إعادة إرسال التأكيد", "Resend confirmation email")}</button>}
+      {!recovering && <button disabled={busy} onClick={() => { setReset(!reset); setSignup(false); setMessage(""); }}>{reset ? t("العودة للدخول", "Back to sign in") : t("نسيت كلمة المرور؟", "Forgot password?")}</button>}
+      {!recovering && !reset && <button disabled={busy} onClick={() => { setSignup(!signup); setMessage(""); }}>
         {signup ? t("عندي حساب", "I already have an account") : t("إنشاء حساب جديد", "Create a new account")}
-      </button>
+      </button>}
       {guestReturn && <a href={guestReturn}>{t("تأكيد الحضور كضيف", "Continue to RSVP as a guest")}</a>}
       <a href={"/?lang=" + language}>{t("تجربة الاستوديو", "Try the studio")}</a>
       <p role="status">{message}</p>

@@ -54,7 +54,7 @@ export interface ArtworkMotion {
   width: number;
   height: number;
 }
-function validDrawingPath(path: string) {
+export function validDrawingPath(path: string) {
   if (path.length > 1800 || !/^M[MLCQZ0-9eE+.,\s-]+$/.test(path)) return false;
   const arity: Record<string, number> = { M: 2, L: 2, C: 6, Q: 4, Z: 0 };
   for (const [, command, coordinates] of path.matchAll(/([MLCQZ])([^MLCQZ]*)/g)) {

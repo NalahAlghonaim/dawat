@@ -1,4 +1,5 @@
 import OpenAI from "openai";
+import type { VisualArtifact } from "./artifacts";
 import { groundedCopy, namedPalette } from "./brief-details";
 import {
   motifs,
@@ -30,6 +31,7 @@ export interface Brief {
   tone?: GuestTone;
   sponsor?: boolean;
   animateArtwork?: boolean;
+  maxArtifacts?: number;
 }
 const hex = /^#[0-9a-f]{6}$/i;
 export function parseBrief(value: unknown): Brief | null {
@@ -45,9 +47,10 @@ export function parseBrief(value: unknown): Brief | null {
     (v.originalDesign !== undefined && typeof v.originalDesign !== "boolean") ||
     (v.animateArtwork !== undefined && typeof v.animateArtwork !== "boolean") ||
     (v.tone !== undefined && !["feminine", "masculine", "plural"].includes(v.tone)) ||
+    (v.maxArtifacts !== undefined && (!Number.isInteger(v.maxArtifacts) || v.maxArtifacts < 1 || v.maxArtifacts > 5)) ||
     (v.sponsor !== undefined && typeof v.sponsor !== "boolean") ||
     (v.sponsor && v.localOnly) ||
-    (v.animateArtwork && (!v.illustration || v.format === "image")) ||
+    (v.animateArtwork && !v.illustration) ||
     (v.localOnly && v.originalDesign) ||
     (v.localOnly && v.illustration) ||
     !Array.isArray(v.refs) ||
@@ -222,22 +225,26 @@ export async function createIllustration(
   design: Design,
   signal?: AbortSignal,
   layer: "background" | "foreground" = "background",
+  artifact?: VisualArtifact,
 ) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw Error("art_unconfigured");
   const params = {
     model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-sunburst",
     size: layer === "foreground" ? "1024x1024" : "1008x1792",
-    background: layer === "foreground" ? "transparent" : "opaque",
+    background: layer === "foreground" || (design.paperShape && design.paperShape !== "rectangle") ? "transparent" : "opaque",
     quality: "medium",
     n: 1,
     output_format: "webp",
     output_compression: 85,
     prompt: [
+      layer === "background" && design.paperShape && design.paperShape !== "rectangle"
+        ? "The physical paper silhouette is " + design.paperShape + ". Render only the complete paper, with truly transparent pixels outside its cut edges and through any lace holes. No coloured backdrop, no rectangular mat, no surrounding page. Keep all lace scallops inside the canvas. The paper fills the page with only a small transparent margin."
+        : "",
       layer === "foreground"
         ? "Create one detailed isolated foreground object for an invitation, on a completely transparent background. Preserve fine edges and material detail. No backdrop, border, floor or lettering."
         : "Create one complete, polished, text-free portrait invitation background for the actual occasion and style in this host brief. Preserve the richness of the reference imagery, materials, embossing, fabric, lighting and decorative detail where requested.",
-      layer === "foreground" ? design.composition?.artDirection?.foreground ?? "" : brief.prompt,
+      layer === "foreground" ? artifact?.prompt ?? design.composition?.artDirection?.foreground ?? "" : brief.prompt,
       layer === "background" ? design.composition?.artDirection?.background ?? "" : "",
       design.presentation === "stationery" && layer === "background"
         ? "STATIONERY LAYER ONLY. Recreate the reference paper and lace border as a clean straight-on blank card. Exclude the envelope, wax seal, surrounding scenery and props. The app renders a separate moving envelope. Preserve the reference's lace scale, plain centre, scalloped silhouette and material. No added flowers, bows, gold decorations or printed border absent from the reference."
@@ -295,7 +302,7 @@ export async function createIllustration(
     item.length > 12e6
   )
     throw Error("art");
-  const budget = brief.animateArtwork ? 1_950_000 : 3_950_000;
+  const budget = (brief.maxArtifacts ?? 5) > 1 ? (layer === "background" ? 1_200_000 : 600_000) : 3_950_000;
   if (item.length <= budget) return "data:image/webp;base64," + item;
   const { getSharp } = await import("next/experimental/image-optimizer-transform");
   const sharp = getSharp(undefined, undefined);

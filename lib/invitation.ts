@@ -1,3 +1,4 @@
+import type { VisualArtifact } from "./artifacts";
 import type { Composition } from "./composition";
 export type Language = "ar" | "en";
 export type CalendarDisplay = "gregory" | "islamic-umalqura" | "both";
@@ -26,7 +27,10 @@ export interface Design {
   font: "classic" | "modern" | "kufi" | "ruqaa";
   finish?: Finish;
   presentation?: "card" | "stationery";
+  paperShape?: "rectangle" | "rounded" | "arch" | "scalloped" | "custom";
+  paperPath?: string;
   envelopeColour?: string;
+  showSeal?: boolean;
   ornamentMotion?: "still" | "descend" | "float" | "pulse";
   ornamentGlow?: boolean;
   tintArtwork?: boolean;
@@ -52,6 +56,7 @@ export interface Reference {
 }
 export interface Invitation {
   calendar?: CalendarDisplay;
+  timeZone?: string;
   opening?: "envelope" | "reveal" | "curtain" | "build";
   showCalendar?: boolean;
   showLocation?: boolean;
@@ -61,7 +66,9 @@ export interface Invitation {
   facts: Facts;
   artwork: string | null;
   artworkMode?: "panel" | "background";
+  artworkTransform?: { x: number; y: number; scale: number; rotation: number; opacity: number };
   foreground?: string;
+  artifacts?: VisualArtifact[];
 }
 export interface Proof {
   provider: "local" | "nebius";
@@ -74,6 +81,8 @@ export interface Proof {
 export interface Draft {
   tone?: GuestTone;
   version: 1;
+  cloudId?: string;
+  cloudOwner?: string;
   ui: Language;
   invitation: Invitation;
   format: Format;

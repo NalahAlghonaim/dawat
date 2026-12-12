@@ -6,6 +6,9 @@ import { packCloudDraft, unpackCloudDraft } from "../../lib/cloud-draft";
 import { hostedGuestPage } from "../../lib/export";
 import { guestPath, whatsAppUrl } from "../../lib/invitation-links";
 import { AccountShell, useAccountLanguage } from "../../components/AccountShell";
+import { HostRsvpSettings } from "../../components/HostRsvpSettings";
+import { AccountData } from "../../components/AccountData";
+import { exportGuestCsv } from "../../lib/guest-csv";
 import { HostReplies } from "../../components/HostReplies";
 import type { Language } from "../../lib/invitation";
 import "./host.css";
@@ -61,29 +64,39 @@ export default function Account() {
       } else setMessage(t("تعذّر إتمام الطلب. تحقّق من الاتصال ثم أعد المحاولة.", "Could not complete this action. Check your connection and try again."));
     } finally { setBusy(false); }
   }
-  async function saveCurrent() {
+  async function saveCurrent(asNew = false) {
     const draft = await loadDraft();
     if (!draft) { setMessage(t("صمّم دعوة أولًا في الاستوديو.", "Create an invitation in the studio first.")); return; }
     const inv = draft.invitation;
     const title = [inv.facts.title, inv.facts.names].filter(Boolean).join(" · ") || (inv.language === "ar" ? "دعوة" : "Invitation");
-    const result = await supabase()!.rpc("save_invitation", {
-      p_title: title.slice(0, 200), p_language: inv.language, p_html: "", p_draft: await packCloudDraft(draft),
-    });
-    if (result.error) throw result.error;
+    const payload = await packCloudDraft(draft);
+    if (!asNew && draft.cloudId && draft.cloudOwner === host!.id) {
+      const result = await supabase()!.from("invitation_drafts").update({ payload })
+        .eq("invitation_id", draft.cloudId).eq("host_id", host!.id).select("invitation_id").single();
+      if (result.error) throw result.error;
+    } else {
+      const result = await supabase()!.rpc("save_invitation", {
+        p_title: title.slice(0, 200), p_language: inv.language, p_html: "", p_draft: payload,
+      });
+      if (result.error) throw result.error;
+      await saveDraft({ ...draft, cloudId: result.data, cloudOwner: host!.id });
+    }
     setPage(0); refresh();
-    setMessage(t("حُفظت مسودة خاصة في حسابك.", "A private draft was saved to your account."));
+    setMessage(t("حُفظت المسودة. لتحديث الرابط المفعّل، اختاري تحديث الدعوة المنشورة.", "Draft changes saved. Use Update live invitation to refresh an active link."));
   }
   async function storedDraft(id: string) {
     const result = await supabase()!.from("invitation_drafts").select("payload").eq("invitation_id", id).single();
     if (result.error) throw result.error;
-    return unpackCloudDraft(result.data.payload);
+    return { ...unpackCloudDraft(result.data.payload), cloudId: id, cloudOwner: host!.id };
   }
-  async function publish(event: Event) {
-    const updates: { published: boolean; guest_html?: string } = { published: !event.published };
+  async function publish(event: Event, refreshLive = false) {
+    const updates: { published: boolean; guest_html?: string; title?: string; language?: Language } = { published: refreshLive || !event.published };
     if (updates.published) {
       const draft = await storedDraft(event.id);
       const rsvp = new URL("/rsvp/" + event.id, location.origin);
-      rsvp.searchParams.set("lang", event.language);
+      rsvp.searchParams.set("lang", draft.invitation.language);
+      updates.language = draft.invitation.language;
+      updates.title = [draft.invitation.facts.title, draft.invitation.facts.names].filter(Boolean).join(" · ").slice(0, 200) || event.title;
       updates.guest_html = await hostedGuestPage(draft.invitation, rsvp.href);
     }
     const result = await supabase()!.from("invitations").update(updates)
@@ -100,7 +113,8 @@ export default function Account() {
       {(host || loadError) && <button disabled={busy || !loaded} onClick={refresh}>{t("تحديث", "Refresh")}</button>}
     </div>
     {host && <><p dir="ltr">{host.email}</p><div className="host-actions">
-      <button className="primary" disabled={busy} onClick={() => action(saveCurrent)}>{t("حفظ مسودة الاستوديو في حسابي", "Save studio draft to my account")}</button>
+      <button className="primary" disabled={busy} onClick={() => action(() => saveCurrent())}>{t("حفظ مسودة الاستوديو في حسابي", "Save studio draft to my account")}</button>
+      <button disabled={busy} onClick={() => action(() => saveCurrent(true))}>{t("حفظ كدعوة جديدة", "Save as a new invitation")}</button>
       <button disabled={busy} onClick={() => action(async () => {
         const { error } = await supabase()!.auth.signOut();
         if (error) throw error;
@@ -122,15 +136,31 @@ export default function Account() {
           <div className="host-actions">
             <button disabled={busy} onClick={() => action(async () => {
               await saveDraft(await storedDraft(event.id)); location.assign("/?lang=" + language);
-            })}>{t("تعديل نسخة في الاستوديو", "Edit a studio copy")}</button>
+            })}>{t("تعديل في الاستوديو", "Edit in studio")}</button>
             <button disabled={busy} onClick={() => action(() => publish(event))}>{event.published ? t("إيقاف الرابط", "Disable link") : t("نشر رابط للضيوف", "Publish guest link")}</button>
             {event.published && <>
+              <button disabled={busy} onClick={() => action(() => publish(event, true))}>{t("تحديث الدعوة المنشورة", "Update live invitation")}</button>
               <a href={guestPath(event.id, event.language)} target="_blank" rel="noreferrer">{t("فتح الدعوة", "Open invitation")}</a>
               <a className="whatsapp-link" href={whatsAppUrl(event.title, shareUrl(event))} target="_blank" rel="noopener noreferrer">{t("مشاركة عبر واتساب", "Share on WhatsApp")}</a>
             </>}
           </div>
           <button aria-expanded={open === event.id} onClick={() => setOpen(open === event.id ? "" : event.id)}>{t("ردود الضيوف", "Guest replies")}</button>
-          {open === event.id && <HostReplies id={event.id} language={language} revision={revision} />}
+          {open === event.id && <>
+            <HostRsvpSettings id={event.id} language={language} onSaved={refresh} />
+            <HostReplies id={event.id} language={language} revision={revision} />
+            <button disabled={busy} onClick={() => action(() => exportGuestCsv(event.id))}>{t("تحميل قائمة الضيوف CSV", "Download guest list CSV")}</button>
+          </>}
+          <details className="delete-invitation"><summary>{t("إدارة بيانات الدعوة", "Manage invitation data")}</summary>
+            <p>{t("حذف الدعوة يزيل المسودة والردود ويوقف الرابط نهائيًا.", "Deleting removes this invitation, its draft and replies, and disables the link permanently.")}</p>
+            <button disabled={busy} onClick={() => {
+              if (!window.confirm(t("حذف الدعوة وردودها نهائيًا؟", "Permanently delete this invitation and its replies?"))) return;
+              void action(async () => {
+                const { error } = await supabase()!.rpc("delete_my_invitation", { p_invitation: event.id });
+                if (error) throw error;
+                refresh();
+              });
+            }}>{t("حذف الدعوة", "Delete invitation")}</button>
+          </details>
         </section>)}
         {total > pageSize && <div className="host-actions">
           <button disabled={page === 0} onClick={() => setPage(page - 1)}>{t("السابق", "Previous")}</button>
@@ -138,5 +168,6 @@ export default function Account() {
           <button disabled={(page + 1) * pageSize >= total} onClick={() => setPage(page + 1)}>{t("التالي", "Next")}</button>
         </div>}
       </div>}
+    {host && <AccountData email={host.email} language={language} />}
   </AccountShell>;
 }

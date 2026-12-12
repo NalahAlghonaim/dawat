@@ -1,3 +1,4 @@
+import { personalTemplates, deletePersonalTemplate, type PersonalTemplate } from "../lib/drafts";
 import { useEffect, useRef, useState } from "react";
 import { templateSample, templates, type Language } from "../lib/invitation";
 import { drawFrame, makeLayers } from "../lib/render";
@@ -62,14 +63,21 @@ export function Templates({
   ui,
   selected,
   choose,
+  applyPersonal,
 }: {
   ui: Language;
   selected: string | null;
   choose: (id: string) => void;
+  applyPersonal: (style: PersonalTemplate["style"]) => void;
 }) {
   const [occasion, setOccasion] = useState("all");
+  const [personal, setPersonal] = useState<PersonalTemplate[]>([]);
+  const [storageError, setStorageError] = useState(false);
+  useEffect(() => {
+    personalTemplates().then(setPersonal).catch(() => setStorageError(true));
+  }, []);
   const groups = [
-    ["all", "الكل", "All"], ["wedding", "زفاف", "Wedding"], ["engagement", "ملكة", "Engagement"], ["simple", "بسيط", "Minimal"], ["graduation", "تخرج", "Graduation"],
+    ["all", "الكل", "All"], ["personal", "قوالبي", "My templates"], ["wedding", "زفاف", "Wedding"], ["engagement", "ملكة", "Engagement"], ["simple", "بسيط", "Minimal"], ["graduation", "تخرج", "Graduation"],
     ["birthday", "ميلاد", "Birthday"], ["eid", "عيد", "Eid"], ["dinner", "عشاء", "Dinner"],
     ["baby", "مولود", "Baby"], ["launch", "افتتاح", "Launch"],
   ];
@@ -79,7 +87,7 @@ export function Templates({
     engagement: ["milkah", "ward", "jasmine"],
     simple: ["ivory", "graduation", "dinner", "launch"],
   };
-  const shown = templates.filter(template => occasion === "all" || (membership[occasion] ?? [occasion]).includes(template.key));
+  const shown = templates.filter(template => occasion !== "personal" && (occasion === "all" || (membership[occasion] ?? [occasion]).includes(template.key)));
   return (
     <div>
       <h2>{ui === "ar" ? "مجموعة القوالب" : "Template collection"}</h2>
@@ -91,6 +99,18 @@ export function Templates({
       <div className="template-filters" role="group" aria-label={ui === "ar" ? "المناسبة" : "Occasion"}>
         {groups.map(([key, ar, en]) => <button key={key} aria-pressed={occasion === key} onClick={() => setOccasion(key)}>{ui === "ar" ? ar : en}</button>)}
       </div>
+      {occasion === "personal" && <section className="personal-templates">
+        <p>{ui === "ar" ? "قوالبك المحفوظة على هذا الجهاز." : "Your templates saved on this device."}</p>
+        {storageError && <p role="alert">{ui === "ar" ? "تعذّر فتح تخزين الجهاز." : "Device storage could not be opened."}</p>}
+        {!personal.length && !storageError && <p>{ui === "ar" ? "احفظي تصميمك كقالب من قسم التخصيص." : "Save a design as a template from Customise."}</p>}
+        {personal.map(template => <div className="personal-template" key={template.id}>
+          <button onClick={() => applyPersonal(template.style)}>{template.name}</button>
+          <button aria-label={(ui === "ar" ? "حذف " : "Delete ") + template.name} onClick={async () => {
+            try { await deletePersonalTemplate(template.id); setPersonal(personal.filter(item => item.id !== template.id)); }
+            catch { setStorageError(true); }
+          }}>{ui === "ar" ? "حذف" : "Delete"}</button>
+        </div>)}
+      </section>}
       <div className="template-grid">
         {shown.map((template) => (
           <TemplateCard

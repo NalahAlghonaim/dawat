@@ -6,6 +6,7 @@ import {
   type Invitation,
   type Soundtrack,
 } from "./invitation";
+import { eventInstant } from "./event-time";
 import { guestStyle, guestScript } from "./guest-style";
 import { soundtrackBuffer } from "./sound";
 import {
@@ -94,8 +95,13 @@ export async function mp4(
       audio.close();
     }
     for (let i = 0; i < duration * fps; i++) {
-      if (layers.foreground || i <= Math.ceil(revealSeconds * fps))
+      if (layers.foreground || layers.artifacts?.length || i <= Math.ceil(revealSeconds * fps))
         drawFrame(canvas, layers, i / fps);
+      const context = canvas.getContext("2d")!;
+      context.globalCompositeOperation = "destination-over";
+      context.fillStyle = layers.envelope ?? "#eee8de";
+      context.fillRect(0, 0, WIDTH, HEIGHT);
+      context.globalCompositeOperation = "source-over";
       await source.add(i / fps, 1 / fps);
       if (i % 8 === 0) {
         progress(Math.round((i * 100) / (duration * fps)));
@@ -138,7 +144,7 @@ function calendar(inv: Invitation) {
     "BEGIN:VEVENT",
     "UID:" + crypto.randomUUID() + "@dawat.local",
     "DTSTAMP:" + stamp(new Date()),
-    "DTSTART:" + stamp(new Date(f.date + "T" + f.time + ":00+03:00")),
+    "DTSTART:" + stamp(eventInstant(inv)!),
     "SUMMARY:" + quote(f.title + " · " + f.names),
     "LOCATION:" + quote(f.venue),
     "DESCRIPTION:" + quote(f.wording),
@@ -203,29 +209,29 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, qua
   const heading = escape(f.title);
   const names = escape(f.names);
   const countdown = scheduled
-    ? `<p class="countdown" data-start="${escape(f.date + "T" + f.time + ":00+03:00")}"
+    ? `<p class="countdown" data-start="${escape(eventInstant(inv)!.toISOString())}"
     data-label="${t("باقي على الموعد", "Time to celebrate")}" data-units="${t("يوم|ساعة|دقيقة|ثانية", "d|h|min|s")}"
     data-started="${t("حلّ موعد المناسبة", "The event has begun")}"></p>`
     : "";
-  const movingArt = layers.foreground;
-  const foreground = movingArt
-    ? '<img class="guest-art" aria-hidden="true" alt="" src="' +
-      movingArt.surface.toDataURL("image/webp", quality) + '" data-motion="' + movingArt.motion.kind +
-      '" data-glow="' + String(movingArt.motion.glow) + '">'
-    : "";
+  const moving = [...(layers.foreground ? [layers.foreground] : []), ...(layers.artifacts ?? [])];
+  const foreground = moving.map(visual =>
+    '<img class="guest-art" aria-hidden="true" alt="" src="' +
+      visual.surface.toDataURL("image/webp", quality) + '" data-motion="' + visual.motion.kind +
+      '" data-glow="' + String(visual.motion.glow) + '">'
+  ).join("");
   const markup = `<!doctype html>
 <html lang="${inv.language}" dir="${ar ? "rtl" : "ltr"}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>${heading} · ${names}</title>
 <style>:root{--paper:${colors[0]};--ink:${colors[1]};--accent:${colors[2]};--envelope:${/^#[a-f0-9]{6}$/i.test(d.envelopeColour ?? "") ? d.envelopeColour : colors[2]}}${guestStyle}</style></head>
-<body data-opening="${inv.opening ?? (d.presentation === "stationery" ? "envelope" : "reveal")}" data-motif="${d.motif}"><main><div class="toolbar"><button type="button" class="theme" hidden>${t("الوضع الليلي", "Dark mode")}</button></div>
+<body data-opening="${inv.opening ?? (d.presentation === "stationery" ? "envelope" : "reveal")}" data-motif="${d.motif}"><main>
 <details class="letter"><summary>
-<span class="mail" aria-hidden="true"><span class="note">${heading}</span><span class="lid"></span><span class="seal">✧</span></span>
+<span class="mail" aria-hidden="true"><span class="note">${heading}</span><span class="lid"></span>${d.showSeal ? '<span class="seal"></span>' : ""}</span>
 <span class="names">${names}</span>
 <span class="label open-label">${t("افتحوا الدعوة", "Open invitation")}</span>
 <span class="label close-label">${t("إغلاق الظرف", "Close envelope")}</span>
 </summary><div class="spread"><div class="poster-wrap"><img class="poster" width="1080" height="1920" alt="${heading} · ${names}"
- src="${poster(layers, !movingArt).toDataURL("image/webp", quality)}">${foreground}</div><section class="copy">
+ src="${poster(layers, moving.length === 0).toDataURL("image/webp", quality)}">${foreground}</div><section class="copy">
 <p>${heading}</p>${names ? "<h1>" + names + "</h1>" : ""}<p>${escape(f.wording)}</p>
 ${f.date ? '<p class="event-date">' + escape(dateLabel(f, inv.language, inv.calendar)) + "</p>" : ""}
 ${f.time ? "<p>" + escape(timeLabel(f.time, inv.language)) + "</p>" : ""}

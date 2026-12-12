@@ -4,10 +4,12 @@ import {
   createIllustration,
 } from "../../../lib/generation";
 import { designWithClaude } from "../../../lib/claude-design";
+import type { VisualArtifact } from "../../../lib/artifacts";
+import { requestDatabase } from "../../../lib/supabase/server";
 export const maxDuration = 300;
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-const state = { active: false, used: [] as number[] };
+
 function json(body: unknown, status = 200) {
   return Response.json(body, {
     status,
@@ -80,18 +82,27 @@ export async function POST(req: Request) {
     return json({ error: "unconfigured" }, 503);
   if (input.animateArtwork && provider !== "claude")
     return json({ error: "motion_unavailable" }, 400);
-  if (state.active) return json({ error: "busy" }, 429);
+  const database = requestDatabase(req);
   const paid = provider !== "local" || input.illustration;
-  state.used = state.used.filter((t) => t > Date.now() - 3600000);
-  if (paid && state.used.length >= 8) return json({ error: "quota" }, 429);
-  state.active = true;
-  if (paid) state.used.push(Date.now());
+  const requestId = crypto.randomUUID();
+  let allowance: { remaining: number; imagesRemaining: number } | null = null;
+  if (paid) {
+    if (!database) return json({ error: "sign_in" }, 401);
+    const { data: { user }, error } = await database.auth.getUser(req.headers.get("authorization")!.slice(7));
+    if (error || !user || user.is_anonymous || !user.email_confirmed_at)
+      return json({ error: "sign_in" }, 401);
+    const reservation = await database.rpc("reserve_generation", { p_request: requestId, p_images: 0 });
+    if (reservation.error) return json({
+      error: /quota|daily_budget/.test(reservation.error.message) ? "quota" : "release_setup",
+    }, /quota|daily_budget/.test(reservation.error.message) ? 429 : 503);
+    allowance = reservation.data;
+  }
   try {
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(275000)]);
     const generated = provider === "claude"
       ? await designWithClaude(input, signal)
-      : { ...await designInvitation({ ...input, localOnly: provider === "local" }, signal), designProof: null };
-    const { design, facts, proof, designProof } = generated;
+      : { ...await designInvitation({ ...input, localOnly: provider === "local" }, signal), designProof: null, artifacts: [] as VisualArtifact[] };
+    const { design, facts, proof, designProof, artifacts } = generated;
     let artwork = null;
     let foreground: string | undefined;
     let warning: "art" | null = null;
@@ -99,13 +110,16 @@ export async function POST(req: Request) {
     let artStatus: number | null = null;
     if (input.illustration) {
       try {
+        const images = 1 + artifacts.filter(artifact => artifact.kind === "image").length;
+        const budget = await database!.rpc("reserve_images", { p_request: requestId, p_images: images });
+        if (budget.error) throw Error("image_quota");
+        if (allowance) allowance.imagesRemaining -= images;
         artwork = await createIllustration(input, design, signal);
-        if (input.animateArtwork) {
-          if (design.composition?.artDirection?.foreground.trim()) {
-            try {
-              foreground = await createIllustration(input, design, signal, "foreground");
-            } catch { motionWarning = true; }
-          } else motionWarning = true;
+        for (const artifact of artifacts) {
+          if (artifact.kind !== "image") continue;
+          try {
+            artifact.image = await createIllustration(input, design, signal, "foreground", artifact);
+          } catch { artifact.hidden = true; motionWarning = true; }
         }
       } catch (error) {
         warning = "art";
@@ -114,9 +128,10 @@ export async function POST(req: Request) {
       }
     }
     return json({
-      invitation: { language: input.language, design, facts, artwork, foreground },
+      invitation: { language: input.language, design, facts, artwork, foreground, artifacts },
       proof,
       designProof,
+      allowance,
       designStatus: null,
       warning,
       motionWarning,
@@ -126,7 +141,5 @@ export async function POST(req: Request) {
     const upstream = error && typeof error === "object" && "status" in error
       && typeof error.status === "number" ? error.status : undefined;
     return json({ error: upstream === 402 ? "billing" : "generation", upstream }, 503);
-  } finally {
-    state.active = false;
   }
 }

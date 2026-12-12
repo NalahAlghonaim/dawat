@@ -1,4 +1,4 @@
-import type { Draft } from "./invitation";
+import type { Invitation, Draft } from "./invitation";
 
 let opening: Promise<IDBDatabase> | undefined;
 
@@ -76,4 +76,31 @@ export async function loadDraft(): Promise<Draft | null> {
 
 export async function saveDraft(draft: Draft) {
   await transact("readwrite", store => store.put(draft, "current"));
+}
+
+export type PersonalTemplate = {
+  kind: "personal-template";
+  id: string;
+  name: string;
+  style: Omit<Invitation, "facts" | "language">;
+};
+
+export async function savePersonalTemplate(invitation: Invitation, name: string) {
+  const { facts, language, ...style } = invitation;
+  const template: PersonalTemplate = { kind: "personal-template", id: crypto.randomUUID(), name: name.trim().slice(0, 80), style };
+  if (!template.name) throw Error("template-name");
+  await transact("readwrite", store => store.put(template, "template:" + template.id));
+}
+
+export async function personalTemplates(): Promise<PersonalTemplate[]> {
+  const records = await transact<unknown[]>("readonly", store => store.getAll());
+  return records.filter((record): record is PersonalTemplate => !!record && typeof record === "object" && "kind" in record && record.kind === "personal-template");
+}
+
+export async function deletePersonalTemplate(id: string) {
+  await transact("readwrite", store => store.delete("template:" + id));
+}
+
+export async function clearDeviceData() {
+  await transact("readwrite", store => store.clear());
 }

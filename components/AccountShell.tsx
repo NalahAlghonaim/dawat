@@ -29,5 +29,7 @@ export function AccountShell({ children, language }: { children: ReactNode; lang
       <a href={languageHref}>{language === "ar" ? "English" : "العربية"}</a></nav>
     </header>
     {children}
+    <footer className="account-footer"><a href={"/privacy?lang=" + language}>{language === "ar" ? "الخصوصية" : "Privacy"}</a>
+      <a href={"/support?lang=" + language}>{language === "ar" ? "الدعم" : "Support"}</a></footer>
   </main>;
 }
