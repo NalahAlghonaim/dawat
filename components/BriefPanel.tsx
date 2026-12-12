@@ -19,8 +19,11 @@ export function BriefPanel({
   setIllustration,
   originalDesign,
   setOriginalDesign,
+  animateArtwork,
+  setAnimateArtwork,
   generate,
   busy,
+  onLoadingChange,
 }: {
   draft: Draft;
   update: (changes: Partial<Draft>) => void;
@@ -31,8 +34,11 @@ export function BriefPanel({
   setIllustration: (v: boolean) => void;
   originalDesign: boolean;
   setOriginalDesign: (v: boolean) => void;
+  animateArtwork: boolean;
+  setAnimateArtwork: (v: boolean) => void;
   generate: () => void;
   busy: boolean;
+  onLoadingChange: (loading: boolean) => void;
 }) {
   const ar = draft.ui === "ar",
     t = (a: string, e: string) => (ar ? a : e);
@@ -47,6 +53,7 @@ export function BriefPanel({
       return;
     }
     setUploading(true);
+    onLoadingChange(true);
     try {
       const refs = await Promise.all(Array.from(files).map(readReference));
       update({ references: [...draft.references, ...refs] });
@@ -59,6 +66,7 @@ export function BriefPanel({
       );
     } finally {
       setUploading(false);
+      onLoadingChange(false);
       if (picker.current) picker.current.value = "";
     }
   }
@@ -206,17 +214,34 @@ export function BriefPanel({
           {t("تكوين ورسوم أصلية عبر Claude", "Original layout and vector artwork with Claude")}
         </label>
       )}
-      {!localOnly && services.illustration && (
+      {!localOnly && (
         <label className="check-label">
           <input
             type="checkbox"
             checked={illustration}
-            onChange={(e) => setIllustration(e.target.checked)}
+            disabled={busy || !services.illustration}
+            onChange={(e) => {
+              setIllustration(e.target.checked);
+              if (e.target.checked && services.designer) setOriginalDesign(true);
+            }}
           />
           {t(
-            "رسم جديد من الوصف والصور عبر OpenAI",
-            "Create new artwork from the brief and images with OpenAI",
+            "رسوم وتفاصيل مولّدة من الوصف والمراجع عبر OpenAI",
+            "Generate detailed artwork from the brief and references with OpenAI",
           )}
+        </label>
+      )}
+      {!localOnly && !services.illustration && (
+        <small>{t(
+          "توليد الخامات والرسوم التفصيلية يحتاج إلى تفعيل خدمة الصور. توليد التكوين والرسوم المتجهة متاح عبر Claude.",
+          "Detailed textures and illustrations require a connected image service. Claude can generate layouts and vector decoration.",
+        )}</small>
+      )}
+      {!localOnly && illustration && originalDesign && draft.format !== "image" && (
+        <label className="check-label">
+          <input type="checkbox" checked={animateArtwork} disabled={busy}
+            onChange={event => setAnimateArtwork(event.target.checked)} />
+          {t("عنصر متحرك مستقل · يولّد صورتين", "Separate animated foreground · generates two images")}
         </label>
       )}
       <div className="generate-row">

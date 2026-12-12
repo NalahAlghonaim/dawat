@@ -12,6 +12,7 @@ import {
   type Invitation,
 } from "../lib/invitation";
 import { loadDraft, saveDraft } from "../lib/drafts";
+import { modelReference } from "../lib/references";
 import { makeLayers } from "../lib/render";
 import { guestPage, mp4, png, saveFile } from "../lib/export";
 import { BriefPanel, type Services } from "../components/BriefPanel";
@@ -40,13 +41,15 @@ export default function Home() {
     }),
     [illustration, setIllustration] = useState(false),
     [localOnly, setLocalOnly] = useState(false),
-    [originalDesign, setOriginalDesign] = useState(false);
+    [originalDesign, setOriginalDesign] = useState(false),
+    [animateArtwork, setAnimateArtwork] = useState(false);
   const [result, setResult] = useState<{
     blob: Blob;
     name: string;
     url: string;
     format: Format;
   } | null>(null);
+  const [loadingReferences, setLoadingReferences] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const ar = draft.ui === "ar",
@@ -82,6 +85,7 @@ export default function Home() {
         if (alive) {
           setServices(x);
           setOriginalDesign(Boolean(x.designer));
+          setIllustration(Boolean(x.illustration));
         }
       })
       .catch(() => {});
@@ -174,18 +178,11 @@ export default function Home() {
           prompt: draft.brief,
           language: draft.invitation.language,
           format: draft.format,
-          refs: draft.references.map(
-            ({ colours, balance, focus, note, preview }) => ({
-              colours,
-              balance,
-              focus,
-              note,
-              preview,
-            }),
-          ),
+          refs: await Promise.all(draft.references.map(modelReference)),
           localOnly,
           illustration: !localOnly && illustration,
           originalDesign: !localOnly && originalDesign,
+          animateArtwork: !localOnly && illustration && originalDesign && animateArtwork && draft.format !== "image",
         }),
       });
       const data = await response.json();
@@ -204,7 +201,9 @@ export default function Home() {
       });
       setTab("text");
       setMessage(
-        data.warning === "design" || data.warning === "design_art"
+        data.motionWarning
+          ? t("جهز التصميم، لكن تعذّر توليد العنصر المتحرك. الخلفية ثابتة.", "The design is ready, but its animated foreground could not be generated. The background is static.")
+          : data.warning === "design" || data.warning === "design_art"
           ? t(
               "جهز النص، لكن تعذّر توليد التصميم الأصلي عبر Claude. المسودة تستخدم تكوينًا جاهزًا.",
               "The wording is ready, but Claude could not generate an original design. This draft uses a preset layout.",
@@ -212,8 +211,8 @@ export default function Home() {
           : data.warning
           ? t(
               "جهز النص والتصميم. تعذّر إنشاء الرسم الإضافي.",
-              "Your text and design are ready. The additional artwork request failed.",
-            )
+              "Your layout and text are ready, but the detailed artwork request failed.",
+            ) + (data.artStatus ? " (Image API HTTP " + data.artStatus + ")" : "")
           : t(
               "مسودتك جاهزة. راجعي الأسماء والتفاصيل قبل التحميل.",
               "Your draft is ready. Review the names and details before downloading.",
@@ -447,6 +446,7 @@ export default function Home() {
                       draft={draft}
                       update={update}
                       busy={busy === "design"}
+                      onLoadingChange={setLoadingReferences}
                       generate={() => void generate()}
                       services={services}
                       localOnly={localOnly}
@@ -455,6 +455,8 @@ export default function Home() {
                       setIllustration={setIllustration}
                       originalDesign={originalDesign}
                       setOriginalDesign={setOriginalDesign}
+                      animateArtwork={animateArtwork}
+                      setAnimateArtwork={setAnimateArtwork}
                     />
                     {confirmReplace && (
                       <div className="replace" role="group">
@@ -583,6 +585,12 @@ export default function Home() {
             )}
           </div>
           <Preview
+            loading={!ready ? t("جارٍ فتح مسودتك…", "Opening your draft…")
+              : loadingReferences ? t("جارٍ قراءة صور الإلهام…", "Reading your inspiration images…")
+              : busy === "design" ? t("جارٍ تصميم دعوتك…", "Designing your invitation…")
+              : busy === "export" ? t("جارٍ تجهيز الملف…", "Preparing your invitation file…")
+              : busy === "audio" ? t("جارٍ قراءة الصوت…", "Reading your soundtrack…") : null}
+            progress={busy === "export" && draft.format === "video" ? percent : undefined}
             libraryOpen={libraryOpen}
             draft={draft}
             title={title}

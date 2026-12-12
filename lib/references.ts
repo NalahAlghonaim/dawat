@@ -30,8 +30,7 @@ export async function readReference(file: File): Promise<Reference> {
     }
     resize(1024);
     const image = canvas.toDataURL("image/jpeg", 0.83);
-    resize(384);
-    const preview = canvas.toDataURL("image/jpeg", 0.76);
+    const preview = await makeModelPreview(image);
     resize(56);
     const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
     const bins = new Map<string, { n: number; s: number[] }>();
@@ -69,10 +68,36 @@ export async function readReference(file: File): Promise<Reference> {
       image,
       colours,
       balance: detail[0] > detail[1] ? "crown" : "ground",
-      focus: "palette",
+      focus: "mood",
       note: "",
     };
   } finally {
     URL.revokeObjectURL(url);
   }
+}
+
+
+async function makeModelPreview(source: string) {
+  const image = await loadImage(source);
+  const canvas = document.createElement("canvas");
+  const context = canvas.getContext("2d")!;
+  function encode(size: number, quality: number) {
+    const scale = Math.min(1, size / Math.max(image.width, image.height));
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", quality);
+  }
+  const preview = encode(768, 0.78);
+  return preview.length <= 270000 ? preview : encode(512, 0.72);
+}
+
+export async function modelReference(reference: Reference) {
+  return {
+    colours: reference.colours,
+    balance: reference.balance,
+    focus: reference.focus,
+    note: reference.note,
+    preview: await makeModelPreview(reference.image),
+  };
 }

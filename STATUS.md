@@ -47,3 +47,13 @@ All text and palette colours stay editable. Hosts can move each text block, set 
 The shared design instructions use an explicit 5-minute prompt-cache breakpoint. The host's facts and reference images follow that prefix. The UI records returned model, latency, output tokens and actual cache-write/cache-read counts. An unsuccessful Claude request preserves the wording and displays an explicit preset-layout warning. There are no automatic provider retries. Provider calls share the route's time budget.
 
 The owner authorized committing and pushing these changes to main for Vercel to build. The owner requested that builds, tests and paid API calls be left to them. None were run for this integration. Suggested owner checks are English generation, Arabic reference-guided generation within five minutes, editable colours and text placement, saved-draft reload, and all three exports. A cache read is confirmed only if the returned cache_read_input_tokens value is positive.
+
+## Preview feedback and reference-guided artwork
+
+Prepared a frosted preview overlay with animated loading feedback, elapsed time and measured video-export progress. It covers draft opening, reference processing, AI generation, preview rendering, soundtrack preparation, export and full-size or guest preview loading. Reduced-motion preferences are respected.
+
+The generation workflow now asks Claude to produce general art direction from the host text and inspiration images, including material, texture, detail and reserved text areas. The OpenAI image adapter uses that direction and the reference images to generate detailed artwork. The optional animated-foreground choice generates a separate transparent image, with controlled descending, floating, pulsing and glow effects across video and guest-page output. Each design remains driven by its supplied text and references. No example-specific imagery is bundled.
+
+Reference previews are now prepared at up to 768 pixels, with a bounded smaller fallback for complex uploads. This applies to saved drafts as well as new uploads. New references default to a visual-style role. The generated text remains a separate editable layer.
+
+Fixed case-insensitive name grounding and natural English name phrases. Guest pages omit empty name, date, time and venue rows. Existing saved designs remain readable. No builds, tests, generation calls or account changes were run for this update at the owner's request. Live quality and API compatibility require owner testing. Detailed artwork requires OPENAI_API_KEY, and separate animated artwork uses two generated images. The owner authorized committing and pushing the update for Vercel to build.

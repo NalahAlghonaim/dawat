@@ -82,7 +82,10 @@ export async function POST(req: Request) {
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(275000)]);
     const { design, facts, proof } = await designInvitation(input, signal);
     let artwork = null;
+    let foreground: string | undefined;
     let warning: "design" | "art" | "design_art" | null = null;
+    let motionWarning = false;
+    let artStatus: number | null = null;
     let designStatus: number | null = null;
     let designProof: Awaited<ReturnType<typeof createComposition>>["proof"] | null = null;
     if (input.originalDesign) {
@@ -99,16 +102,27 @@ export async function POST(req: Request) {
     if (input.illustration) {
       try {
         artwork = await createIllustration(input, design, signal);
-      } catch {
+        if (input.animateArtwork) {
+          if (design.composition?.artDirection?.foreground.trim()) {
+            try {
+              foreground = await createIllustration(input, design, signal, "foreground");
+            } catch { motionWarning = true; }
+          } else motionWarning = true;
+        }
+      } catch (error) {
         warning = warning === "design" ? "design_art" : "art";
+        if (error && typeof error === "object" && "status" in error &&
+            typeof error.status === "number") artStatus = error.status;
       }
     }
     return json({
-      invitation: { language: input.language, design, facts, artwork },
+      invitation: { language: input.language, design, facts, artwork, foreground },
       proof,
       designProof,
       designStatus,
       warning,
+      motionWarning,
+      artStatus,
     });
   } catch (error) {
     const upstream = error && typeof error === "object" && "status" in error

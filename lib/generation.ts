@@ -26,6 +26,7 @@ export interface Brief {
   illustration: boolean;
   localOnly?: boolean;
   originalDesign?: boolean;
+  animateArtwork?: boolean;
 }
 const hex = /^#[0-9a-f]{6}$/i;
 export function parseBrief(value: unknown): Brief | null {
@@ -39,6 +40,8 @@ export function parseBrief(value: unknown): Brief | null {
     typeof v.illustration !== "boolean" ||
     (v.localOnly !== undefined && typeof v.localOnly !== "boolean") ||
     (v.originalDesign !== undefined && typeof v.originalDesign !== "boolean") ||
+    (v.animateArtwork !== undefined && typeof v.animateArtwork !== "boolean") ||
+    (v.animateArtwork && (!v.originalDesign || !v.illustration)) ||
     (v.localOnly && v.originalDesign) ||
     (v.localOnly && v.illustration) ||
     !Array.isArray(v.refs) ||
@@ -202,28 +205,42 @@ export async function designInvitation(brief: Brief, signal?: AbortSignal) {
   };
   return { facts, design, proof };
 }
-export async function createIllustration(brief: Brief, design: Design, signal?: AbortSignal) {
+export async function createIllustration(
+  brief: Brief,
+  design: Design,
+  signal?: AbortSignal,
+  layer: "background" | "foreground" = "background",
+) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw Error("art_unconfigured");
   const params = {
     model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-sunburst",
-    size: "1024x1536",
+    size: layer === "foreground" ? "1024x1024" : "1008x1792",
+    background: layer === "foreground" ? "transparent" : "opaque",
     quality: "medium",
+    n: 1,
     output_format: "webp",
     prompt: [
-      "Make one original, text-free portrait wedding or event stationery background from this host brief.",
-      brief.prompt,
+      layer === "foreground"
+        ? "Create one detailed isolated foreground object for an invitation, on a completely transparent background. Preserve fine edges and material detail. No backdrop, border, floor or lettering."
+        : "Create one complete, polished, text-free portrait invitation background for the actual occasion and style in this host brief. Preserve the richness of the reference imagery, materials, embossing, fabric, lighting and decorative detail where requested.",
+      layer === "foreground" ? design.composition?.artDirection?.foreground ?? "" : brief.prompt,
+      layer === "background" ? design.composition?.artDirection?.background ?? "" : "",
+      "Reference images guide a new artwork. Never copy names, dates, calligraphy, logos or other writing from them.",
+      layer === "background" && brief.animateArtwork && design.composition?.artDirection?.foreground
+        ? "This is the stationary scene. Leave out the separately animated featured object described here: " + design.composition.artDirection.foreground
+        : "",
       "Use these design colours: " +
         [design.paper, design.ink, design.accent].join(", ") +
         ".",
-      design.composition
+      layer === "foreground" ? "Keep the complete isolated object inside the square canvas with a small transparent margin." : design.composition
         ? "Create a coherent full-page background around these reserved editable text boxes on a 540 by 960 layout: " +
           JSON.stringify(design.composition.text) +
           ". Keep those rectangles flat, uncluttered and readable in " + design.paper + "."
         : "Concentrate the illustration in the " +
           (design.layout === "ground" ? "bottom" : "top") +
           " third. Leave an uncluttered flat " + design.paper + " field behind all future type.",
-      "Flat artwork only; absolutely no letters, names, numerals, watermarks, logos or mockup.",
+      "Create a straight-on stationery asset with the requested material depth and surface relief. Exclude lettering, names, numerals, watermarks, logos, perspective mockups, hands and tables.",
       ...brief.refs.map(
         (r, i) =>
           "Reference " + (i + 1) + ": carry over " + r.focus + ". " + r.note,
@@ -234,7 +251,7 @@ export async function createIllustration(brief: Brief, design: Design, signal?: 
   const headers: Record<string, string> = { Authorization: "Bearer " + key };
   if (brief.refs.length) {
     const form = new FormData();
-    for (const [k, v] of Object.entries(params)) form.set(k, v);
+    for (const [k, v] of Object.entries(params)) form.set(k, String(v));
     brief.refs.forEach((r, i) =>
       form.append(
         "image[]",
@@ -254,7 +271,7 @@ export async function createIllustration(brief: Brief, design: Design, signal?: 
       (brief.refs.length ? "edits" : "generations"),
     { method: "POST", headers, body, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(180000)]) : AbortSignal.timeout(180000) },
   );
-  if (!response.ok) throw Error("art");
+  if (!response.ok) throw Object.assign(Error("art"), { status: response.status });
   const item = (await response.json()).data?.[0]?.b64_json;
   if (
     typeof item !== "string" ||

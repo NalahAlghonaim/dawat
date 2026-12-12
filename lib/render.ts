@@ -5,7 +5,7 @@ import {
   type Invitation,
 } from "./invitation";
 import { loadImage } from "./references";
-import { compositionFields } from "./composition";
+import { compositionFields, type ArtworkMotion } from "./composition";
 export const WIDTH = 1080,
   HEIGHT = 1920,
   SECONDS = 14;
@@ -19,6 +19,7 @@ export type Layers = {
   wording: HTMLCanvasElement;
   heading: HTMLCanvasElement;
   details: HTMLCanvasElement;
+  foreground?: { surface: HTMLCanvasElement; motion: ArtworkMotion; colour: string };
 };
 const images = new Map<string, Promise<HTMLImageElement>>();
 function imageFor(src: string) {
@@ -461,8 +462,20 @@ export async function makeLayers(
     );
     textBlock(details.ctx, f.venue, 633 + offset, 58, 22, 428, serif, l);
   }
+  let foreground: Layers["foreground"];
+  const motion = d.composition?.artDirection?.motion;
+  if (inv.foreground && motion) {
+    const source = await imageFor(inv.foreground);
+    const surface = layer(width);
+    const scale = Math.min(motion.width / source.width, motion.height / source.height);
+    const drawnWidth = source.width * scale;
+    const drawnHeight = source.height * scale;
+    surface.ctx.drawImage(source, motion.x - drawnWidth / 2, motion.y - drawnHeight / 2, drawnWidth, drawnHeight);
+    foreground = { surface: surface.canvas, motion, colour: d.accent };
+  }
   return {
     paper: d.paper,
+    foreground,
     art: art.canvas,
     heading: heading.canvas,
     names: names.canvas,
@@ -498,16 +511,30 @@ export function drawFrame(
     ctx.drawImage(surface, 0, (1 - amount) * h * lift, w, h);
   }
   paint(layers.art, -0.55, 1.8, 0);
+  if (layers.foreground) {
+    const { surface, motion, colour } = layers.foreground;
+    const entrance = reveal(seconds, 0.1, 2.8);
+    const lift = motion.kind === "descend" ? -(1 - entrance) * h * 0.3
+      : motion.kind === "float" ? Math.sin(seconds * Math.PI / 3) * h * 0.006 : 0;
+    ctx.save();
+    ctx.globalAlpha = entrance * (motion.kind === "pulse" ? 0.9 + 0.1 * Math.sin(seconds * 1.4) : 1);
+    if (motion.glow) {
+      ctx.shadowColor = colour;
+      ctx.shadowBlur = (10 + 8 * (0.5 + 0.5 * Math.sin(seconds * 1.4))) * w / W;
+    }
+    ctx.drawImage(surface, 0, lift, w, h);
+    ctx.restore();
+  }
   paint(layers.heading, 0.12, 1.35, 0.006);
   paint(layers.names, 0.6, 1.85, 0.012);
   paint(layers.wording, 1.5, 1.55, 0.008);
   paint(layers.details, 2.65, revealSeconds - 2.65, 0.006);
   ctx.globalAlpha = 1;
 }
-export function poster(layers: Layers) {
+export function poster(layers: Layers, includeForeground = true) {
   const canvas = document.createElement("canvas");
   canvas.width = layers.art.width;
   canvas.height = layers.art.height;
-  drawFrame(canvas, layers);
+  drawFrame(canvas, includeForeground ? layers : { ...layers, foreground: undefined });
   return canvas;
 }

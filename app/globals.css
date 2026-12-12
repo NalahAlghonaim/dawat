@@ -1195,3 +1195,45 @@ select {
 .account-card .primary, .account-page > .primary { display: inline-block; padding: 12px 20px; text-decoration: none; }
 .guest-link { display: block; overflow-wrap: anywhere; }
 .guest-frame { width: 100%; height: min(85vh, 1000px); border: 0; border-radius: 14px; }
+
+.loading-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  padding: 28px;
+  text-align: center;
+  color: #4b303d;
+  background: #f8f2edb8;
+  backdrop-filter: blur(18px) saturate(0.65);
+  -webkit-backdrop-filter: blur(18px) saturate(0.65);
+  animation: veil-in 180ms ease-out;
+}
+.loading-veil p { margin: 6px 0 0; font-size: 1rem; font-weight: 500; }
+.loading-elapsed { color: #806775; font-size: 0.78rem; font-variant-numeric: tabular-nums; }
+.loading-orbit { position: relative; width: 64px; height: 64px; }
+.loading-orbit i {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #81546c28;
+  border-top-color: #74435e;
+  border-radius: 44% 56% 52% 48%;
+  animation: veil-orbit 2.8s linear infinite;
+}
+.loading-orbit i:nth-child(2) { inset: 9px; animation-direction: reverse; animation-duration: 2s; }
+.loading-orbit i:nth-child(3) { inset: 21px; background: #81546c22; border: 0; animation: veil-breathe 1.6s ease-in-out infinite; }
+.loading-progress { width: min(220px, 70%); height: 3px; overflow: hidden; border-radius: 3px; background: #81546c28; }
+.loading-progress span { display: block; height: 100%; background: #74435e; transition: width 200ms ease; }
+.preview-dialog-content { position: relative; min-height: 160px; }
+.preview-dialog-content > img { display: block; max-width: 100%; max-height: 82vh; width: auto; margin: auto; }
+@keyframes veil-orbit { to { transform: rotate(360deg); } }
+@keyframes veil-breathe { 50% { transform: scale(0.65); opacity: 0.4; } }
+@keyframes veil-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .loading-veil, .loading-orbit i { animation: none; }
+  .loading-progress span { transition: none; }
+}

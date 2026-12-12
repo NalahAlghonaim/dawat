@@ -27,6 +27,19 @@ export interface Decoration {
 export interface Composition {
   text: Record<CompositionField, TextPlacement>;
   decoration: Decoration[];
+  artDirection?: {
+    background: string;
+    foreground: string;
+    motion: ArtworkMotion;
+  };
+}
+export interface ArtworkMotion {
+  kind: "still" | "descend" | "float" | "pulse";
+  glow: boolean;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
 }
 const placementSchema = {
   type: "object",
@@ -42,6 +55,26 @@ const placementSchema = {
 export const compositionSchema = {
   type: "object",
   properties: {
+    artDirection: {
+      type: "object",
+      properties: {
+        background: { type: "string" },
+        foreground: { type: "string" },
+        motion: {
+          type: "object",
+          properties: {
+            kind: { type: "string", enum: ["still", "descend", "float", "pulse"] },
+            glow: { type: "boolean" },
+            x: { type: "number" }, y: { type: "number" },
+            width: { type: "number" }, height: { type: "number" },
+          },
+          required: ["kind", "glow", "x", "y", "width", "height"],
+          additionalProperties: false,
+        },
+      },
+      required: ["background", "foreground", "motion"],
+      additionalProperties: false,
+    },
     text: {
       type: "object",
       properties: Object.fromEntries(compositionFields.map(field => [field, placementSchema])),
@@ -64,7 +97,7 @@ export const compositionSchema = {
       },
     },
   },
-  required: ["text", "decoration"],
+  required: ["text", "decoration", "artDirection"],
   additionalProperties: false,
 };
 
@@ -87,6 +120,18 @@ export function parseComposition(value: unknown): Composition {
   const composition = value as Composition;
   if (!composition.text || !Array.isArray(composition.decoration) ||
       composition.decoration.length > 40) throw Error("composition");
+  const direction = composition.artDirection;
+  if (direction) {
+    const motion = direction.motion;
+    if (typeof direction.background !== "string" || direction.background.length > 2400 ||
+        typeof direction.foreground !== "string" || direction.foreground.length > 1800 ||
+        !motion || !["still", "descend", "float", "pulse"].includes(motion.kind) ||
+        typeof motion.glow !== "boolean" ||
+        ![motion.x, motion.y, motion.width, motion.height].every(Number.isFinite) ||
+        motion.width < 20 || motion.height < 20 || motion.width > 492 || motion.height > 450 ||
+        motion.x - motion.width / 2 < 24 || motion.x + motion.width / 2 > 516 ||
+        motion.y - motion.height / 2 < 24 || motion.y + motion.height / 2 > 936) throw Error("art_direction");
+  }
   const boxes = compositionFields.map(field => {
     const box = composition.text[field];
     const minimum = minimumTextBoxes[field];

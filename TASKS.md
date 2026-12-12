@@ -14,3 +14,5 @@
 Codex is the writer for M02. The current interactive studio is the sprint deliverable. Accounts, private cloud drafts and hosted RSVPs are now prepared for Supabase setup. A designer marketplace remains outside this sprint.
 
 Original AI layouts and prompt caching are prepared locally. Builds, tests and paid generation are reserved for the owner.
+
+Frosted loading states, higher-detail reference inputs and a general Claude-to-image-model art pipeline are prepared locally. Image generation and optional foreground motion await an image API key and owner testing. The owner authorized committing and pushing the current patch.

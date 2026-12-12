@@ -93,7 +93,7 @@ export async function mp4(
       audio.close();
     }
     for (let i = 0; i < duration * fps; i++) {
-      if (i <= Math.ceil(revealSeconds * fps))
+      if (layers.foreground || i <= Math.ceil(revealSeconds * fps))
         drawFrame(canvas, layers, i / fps);
       await source.add(i / fps, 1 / fps);
       if (i % 8 === 0) {
@@ -197,6 +197,12 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string) {
     data-label="${t("باقي على الموعد", "Time to celebrate")}" data-units="${t("يوم|ساعة|دقيقة|ثانية", "d|h|min|s")}"
     data-started="${t("حلّ موعد المناسبة", "The event has begun")}"></p>`
     : "";
+  const movingArt = layers.foreground;
+  const foreground = movingArt
+    ? '<img class="guest-art" aria-hidden="true" alt="" src="' +
+      movingArt.surface.toDataURL("image/webp", 0.95) + '" data-motion="' + movingArt.motion.kind +
+      '" data-glow="' + String(movingArt.motion.glow) + '">'
+    : "";
   const markup = `<!doctype html>
 <html lang="${inv.language}" dir="${ar ? "rtl" : "ltr"}"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -208,10 +214,12 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string) {
 <span class="names">${names}</span>
 <span class="label open-label">${t("افتحوا الدعوة", "Open invitation")}</span>
 <span class="label close-label">${t("إغلاق الظرف", "Close envelope")}</span>
-</summary><div class="spread"><img class="poster" width="1080" height="1920" alt="${heading} · ${names}"
- src="${poster(layers).toDataURL("image/webp", 0.93)}"><section class="copy">
-<p>${heading}</p><h1>${names}</h1><p>${escape(f.wording)}</p><p>${escape(dateLabel(f, inv.language))}</p>
-<p>${escape(timeLabel(f.time, inv.language))} ${t("بتوقيت الرياض", "Riyadh time")}</p><p>${escape(f.venue)}</p>${countdown}
+</summary><div class="spread"><div class="poster-wrap"><img class="poster" width="1080" height="1920" alt="${heading} · ${names}"
+ src="${poster(layers, !movingArt).toDataURL("image/webp", 0.93)}">${foreground}</div><section class="copy">
+<p>${heading}</p>${names ? "<h1>" + names + "</h1>" : ""}<p>${escape(f.wording)}</p>
+${f.date ? "<p>" + escape(dateLabel(f, inv.language)) + "</p>" : ""}
+${f.time ? "<p>" + escape(timeLabel(f.time, inv.language)) + " " + t("بتوقيت الرياض", "Riyadh time") + "</p>" : ""}
+${f.venue ? "<p>" + escape(f.venue) + "</p>" : ""}${countdown}
 <div class="actions">${ics ? link(ics, t("إضافة للتقويم", "Add to calendar"), 'download="invitation.ics"') : ""}
 ${f.venue ? link(map, t("فتح الخريطة", "Open map"), 'rel="noreferrer" target="_blank"') : ""}</div>${replies}
 </section></div></details></main><script>${guestScript}</script></body></html>`;

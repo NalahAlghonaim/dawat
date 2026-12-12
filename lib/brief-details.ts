@@ -73,6 +73,10 @@ export function groundedCopy(
   const explicit = (re: RegExp, max: number) =>
     brief.match(re)?.[1].trim().slice(0, max);
   const supplied = raw.names.trim();
+  const fromBrief = (value: string) => {
+    const position = brief.toLocaleLowerCase().indexOf(value.toLocaleLowerCase());
+    return value && position >= 0 ? brief.slice(position, position + value.length) : "";
+  };
   const banned =
     /^(أبي|ابي|أبغى|ابغى|أنا|انا|أريد|اريد|دعوة|زواج|عروس|العريس|العروس|اسم|I|we|wedding|bride|groom)$/i;
   const names =
@@ -80,26 +84,31 @@ export function groundedCopy(
       /(?:الأسماء|الاسم|الأسم|الاسماء|names?)\s*[:：]\s*([^\n،,.؛;]{1,80})/iu,
       limits.names,
     ) ??
+    (supplied && !banned.test(supplied) && fromBrief(supplied)
+      ? fromBrief(supplied).slice(0, limits.names)
+      : undefined) ??
+    explicit(
+      /\b(?:(?:our|my|the)\s+)?names?\s+(?:are|is)\s+(.+?)(?=\s+(?:i(?:['’]?ll|\s+will)|we(?:['’]?ll|\s+will)|(?:i|we)\s+(?:want|would|can)|please|the\s+(?:date|venue))\b|[\n،,.؛;]|$)/iu,
+      limits.names,
+    ) ??
     explicit(
       /(?:تخر[ّ]?ج|زفاف|زواج|خطوبة|م[ِ]?لكة|ميلاد)\s+ل([\p{L}\p{M}]+(?:\s+و[\p{L}\p{M}]+)?)(?=[\s،,.؛;]|$)/u,
       limits.names,
-    ) ??
-    (supplied && brief.includes(supplied) && !banned.test(supplied)
-      ? supplied.slice(0, limits.names)
-      : "");
+    ) ?? "";
   const venue =
     explicit(
       /(?:المكان|الموقع|venue|location)\s*[:：]\s*([^\n،,.؛;]{1,110})/iu,
       limits.venue,
     ) ??
-    (raw.venue.trim() && brief.includes(raw.venue.trim())
-      ? raw.venue.trim().slice(0, limits.venue)
+    (raw.venue.trim() && fromBrief(raw.venue.trim())
+      ? fromBrief(raw.venue.trim()).slice(0, limits.venue)
       : "");
   const approved = explicit(
     /(?:نص الدعوة|العبارة|wording|invitation text)\s*[:：]\s*[«“"]([^»”"]+)[»”"]/iu,
     limits.wording,
   );
   const line = raw.wording.trim();
+  const repeatsNames = !!names && line.toLocaleLowerCase().includes(names.toLocaleLowerCase());
   const wrongLanguage =
     lang === "ar" ? !/[\u0600-\u06ff]/.test(line) : !/[a-z]/i.test(line);
   const usesBrief =
@@ -120,7 +129,7 @@ export function groundedCopy(
       : raw.title.trim().slice(0, limits.title) || chosen[0],
     wording:
       approved ??
-      (!wrongLanguage && !usesBrief && safe && line.length <= 150
+      (!wrongLanguage && !usesBrief && !repeatsNames && safe && line.length <= 150
         ? line
         : chosen[1]),
   };

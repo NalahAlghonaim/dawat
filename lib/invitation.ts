@@ -48,6 +48,7 @@ export interface Invitation {
   facts: Facts;
   artwork: string | null;
   artworkMode?: "panel" | "background";
+  foreground?: string;
 }
 export interface Proof {
   provider: "local" | "nebius";

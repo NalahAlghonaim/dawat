@@ -16,6 +16,7 @@ import {
   WIDTH,
   type Layers,
 } from "../lib/render";
+import { LoadingVeil } from "./LoadingVeil";
 import { Icon } from "./Icon";
 export function Preview({
   draft,
@@ -23,12 +24,16 @@ export function Preview({
   onReview,
   libraryOpen,
   onPalette,
+  loading,
+  progress,
 }: {
   draft: Draft;
   title: string;
   onReview: () => void;
   libraryOpen: boolean;
   onPalette: () => void;
+  loading: string | null;
+  progress?: number;
 }) {
   const ref = useRef<HTMLCanvasElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
@@ -37,6 +42,7 @@ export function Preview({
     [error, setError] = useState(false);
   const [full, setFull] = useState("");
   const [guest, setGuest] = useState("");
+  const [dialogLoading, setDialogLoading] = useState(false);
   const [audioError, setAudioError] = useState(false);
   const [preparing, setPreparing] = useState(false);
   const audio = useRef<AudioContext | null>(null);
@@ -119,13 +125,16 @@ export function Preview({
     function tick(now: number) {
       const sec = (now - start) / 1000;
       if (!held) drawFrame(canvas!, layers!, reduced ? revealSeconds : sec);
-      held = reduced || sec >= revealSeconds;
+      held = reduced || (!layers!.foreground && sec >= revealSeconds);
       if (sec < duration) frame = requestAnimationFrame(tick);
       else stop();
     }
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [layers, playing, duration]);
+  const loadingLabel = loading ?? (preparing
+    ? t("جارٍ تجهيز الصوت…", "Preparing the soundtrack…")
+    : !layers && !error ? t("جارٍ رسم المعاينة…", "Rendering your preview…") : null);
   const desc = [
     inv.facts.title,
     inv.facts.names,
@@ -150,6 +159,7 @@ export function Preview({
           <button
             type="button"
             className="quick-palette"
+            disabled={!!loadingLabel}
             onClick={onPalette}
             aria-label={t("تعديل ألوان الدعوة", "Edit invitation colours")}
           >
@@ -162,11 +172,12 @@ export function Preview({
           </button>
           <button
             className="icon-button"
-            disabled={!layers}
+            disabled={!layers || !!loadingLabel}
             title={t("تكبير المعاينة", "Enlarge preview")}
             aria-label={t("تكبير المعاينة", "Enlarge preview")}
             onClick={() => {
               setGuest("");
+              setDialogLoading(true);
               setFull(ref.current!.toDataURL());
               dialog.current?.showModal();
             }}
@@ -175,7 +186,7 @@ export function Preview({
           </button>
         </div>
       </div>
-      <div className="desk">
+      <div className="desk" aria-busy={!!loadingLabel}>
         <div className="envelope" aria-hidden="true" />
         <div className="card-mat">
           <canvas
@@ -206,7 +217,7 @@ export function Preview({
         </div>
         {draft.format === "video" ? (
           <button
-            disabled={!layers}
+            disabled={!layers || !!loadingLabel}
             onClick={() => (playing || preparing ? stop() : void play())}
           >
             <Icon name="play" size={16} />
@@ -218,10 +229,11 @@ export function Preview({
           </button>
         ) : draft.format === "web" ? (
           <button
-            disabled={!layers}
+            disabled={!layers || !!loadingLabel}
             onClick={async () => {
               if (!layers) return;
               setFull("");
+              setDialogLoading(true);
               setGuest(await guestPage(inv, layers).text());
               dialog.current?.showModal();
             }}
@@ -229,12 +241,13 @@ export function Preview({
             {t("معاينة صفحة الضيف", "Preview guest page")}
           </button>
         ) : (
-          <button onClick={onReview}>
+          <button disabled={!!loadingLabel} onClick={onReview}>
             <Icon name="pen" size={16} />
             {t("تعديل النص", "Edit text")}
           </button>
         )}
       </div>
+      {loadingLabel && <LoadingVeil label={loadingLabel} language={draft.ui} progress={progress} />}
       {audioError && (
         <p role="alert">
           {t(
@@ -249,6 +262,7 @@ export function Preview({
         onClose={() => {
           setGuest("");
           setFull("");
+          setDialogLoading(false);
         }}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close();
@@ -260,15 +274,19 @@ export function Preview({
         >
           {t("إغلاق", "Close")}
         </button>
-        {full && <img src={full} alt={desc} />}
+        <div className="preview-dialog-content">
+        {full && <img src={full} alt={desc} onLoad={() => setDialogLoading(false)} onError={() => setDialogLoading(false)} />}
         {guest && (
           <iframe
             className="guest-preview"
             title={t("صفحة الضيف", "Guest page")}
             sandbox="allow-scripts allow-downloads allow-popups allow-popups-to-escape-sandbox"
             srcDoc={guest}
+            onLoad={() => setDialogLoading(false)}
           />
         )}
+        {dialogLoading && <LoadingVeil label={t("جارٍ فتح المعاينة…", "Opening your preview…")} language={draft.ui} />}
+        </div>
       </dialog>
     </section>
   );
