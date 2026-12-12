@@ -16,5 +16,14 @@ const headers = {
 export async function GET(_request: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const event = await publishedInvitation(id, true);
-  return new Response(event?.guest_html || null, { status: event?.guest_html ? 200 : 404, headers });
+  let html = event?.guest_html ?? "";
+  html = html.replace(/<script>([\s\S]*?)<\/script>/g, (tag, script: string) => {
+    const hash = createHash("sha256").update(script).digest("base64");
+    return hash === allowedScript || hash === "5bOmH6OTtiA+KANzcFRUnMNuEDk6Zr29mrVx+IkEt7A=" ? "<script>" + guestScript + "</script>" : tag;
+  });
+  html = html.replace(/<a ([^>]*?)href="([^"]*\/rsvp\/[^"]*)"([^>]*)>/g, (_tag, before: string, href: string, after: string) => {
+    const attributes = (before + after).replace(/target="[^"]*"|class="[^"]*"/g, "");
+    return '<a class="rsvp-trigger" ' + attributes + ' href="' + href + '">';
+  });
+  return new Response(html || null, { status: html ? 200 : 404, headers });
 }

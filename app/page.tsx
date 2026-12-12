@@ -24,9 +24,17 @@ import { Preview } from "../components/Preview";
 import { ClaudeDesignDetails } from "../components/ClaudeDesignDetails";
 import { Editor } from "../components/Editor";
 import { Icon, type IconName } from "../components/Icon";
+import { useInitialLanguage } from "../components/LanguageContext";
 type Tab = "brief" | "templates" | "text";
 export default function Home() {
-  const [draft, setDraft] = useState(initialDraft),
+  const initialLanguage = useInitialLanguage();
+  const [draft, setDraft] = useState(() => {
+    const draft = initialDraft();
+    draft.ui = initialLanguage;
+    draft.invitation.language = initialLanguage;
+    draft.invitation.facts = templateSample(draft.template, initialLanguage);
+    return draft;
+  }),
     [tab, setTab] = useState<Tab>("brief"),
     [ready, setReady] = useState(false),
     [reading, setReading] = useState(false);
@@ -76,7 +84,7 @@ export default function Home() {
       .then(d => {
         if (!alive) return;
         storageReadable.current = true;
-        if (d) setDraft({ ...d, ...(ui ? { ui } : {}) });
+        if (d) setDraft({ ...d, ui: ui ?? initialLanguage });
       })
       .catch(() => {
         if (alive) setSaved("error");

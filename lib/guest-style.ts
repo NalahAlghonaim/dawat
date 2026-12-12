@@ -319,11 +319,40 @@ small {
     display: none;
   }
 }
+body { --desk: color-mix(in srgb, var(--paper) 92%, var(--accent)); --panel: var(--paper); --text: var(--ink); --line: var(--accent); }
+.spread { grid-template-columns: minmax(0, 1fr); max-width: 34rem; margin: auto; gap: 24px; }
+.copy { border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent); border-radius: 20px; padding: 24px; }
+.actions { display: flex; justify-content: center; flex-wrap: wrap; gap: 12px; }
+.actions a, button { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+.poster-wrap { width: 100%; }
+.note[data-art=true] { background-size: cover; background-position: center; color: transparent; }
+body[data-opening=reveal] .mail { aspect-ratio: 9/13; width: min(60vw, 19rem); }
+body[data-opening=reveal] .mail:after, body[data-opening=reveal] .lid, body[data-opening=reveal] .seal { display: none; }
+body[data-opening=curtain] .lid { clip-path: none; background: linear-gradient(90deg, var(--accent), var(--paper) 49.5%, var(--accent) 50%, var(--paper)); transform-origin: left; }
+body[data-opening=build] .mail { aspect-ratio: 1; }
+body[data-opening=build] .lid, body[data-opening=build] .mail:after { display: none; }
+body[data-motif=weave] .mail:before { background-image: repeating-linear-gradient(45deg, transparent 0 15px, color-mix(in srgb, var(--accent) 18%, transparent) 15px 16px); }
+body[data-motif=petals] .mail:before, body[data-motif=jasmine] .mail:before { border-radius: 18px; }
+@media (prefers-reduced-motion: no-preference) {
+  body[data-opening=curtain] .letter.opening .lid { transform: scaleX(0); transition: transform .8s ease; }
+  body[data-opening=reveal] .letter.opening .note { transform: translateY(-12%); }
+  body[data-opening=build] details[open] .poster-wrap { animation: build-card 1.4s ease both; }
+  body[data-opening=build] details[open] .copy { animation: arrive .8s .6s ease both; }
+  details[open] .guest-art { animation-iteration-count: 1 !important; }
+}
+@keyframes build-card { from { opacity: 0; clip-path: inset(100% 0 0); } to { opacity: 1; clip-path: inset(0); } }
+
 `;
 export const guestScript = `
 const root = document.documentElement;
 const letter = document.querySelector(".letter");
 const summary = letter.querySelector("summary");
+const note = document.querySelector(".note");
+const poster = document.querySelector(".poster");
+if (note && poster) {
+  note.style.backgroundImage = 'url("' + poster.src + '")';
+  note.dataset.art = "true";
+}
 summary.addEventListener("click", event => {
   if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
   event.preventDefault();
@@ -338,6 +367,14 @@ summary.addEventListener("click", event => {
     if (closing) letter.classList.add("returned");
     letter.removeAttribute("aria-busy");
   }, closing ? 220 : 920);
+});
+document.querySelectorAll(".rsvp-trigger").forEach(link => {
+  link.addEventListener("click", event => {
+    if (window.parent !== window) {
+      event.preventDefault();
+      window.parent.postMessage({ type: "dawat-rsvp" }, "*");
+    }
+  });
 });
 const theme = document.querySelector(".theme");
 theme.hidden = false;

@@ -16,6 +16,8 @@ export interface TextPlacement {
   height: number;
   size: number;
   align: "left" | "center" | "right";
+  colour?: string;
+  font?: "classic" | "modern" | "kufi" | "ruqaa";
 }
 export interface Decoration {
   path: string;
@@ -110,4 +112,19 @@ export function parseComposition(value: unknown): Composition {
         !Number.isFinite(mark.opacity) || mark.opacity < 0 || mark.opacity > 1) throw Error("composition");
   }
   return composition;
+}
+
+export function editableComposition(design: import("./invitation").Design): Composition {
+  if (design.composition) return design.composition;
+  const offset = design.layout === "crown" ? 245 : 0;
+  const box = (y: number, height: number, size: number, width: number): TextPlacement =>
+    ({ x: 270, y: y + offset, height, size, width, align: "center" });
+  return {
+    useMotif: true, decoration: [],
+    text: {
+      title: box(123, 75, 25, 428), names: box(258, 149, 66, 447),
+      wording: box(393, 116, 24, 411), date: box(534, 56, 23, 435),
+      time: box(579, 36, 17, 420), venue: box(633, 58, 22, 428),
+    },
+  };
 }

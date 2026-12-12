@@ -34,9 +34,7 @@ function layoutText(design: Design, plan: {
   const top = design.layout === "crown" ? motifTextOffset : 0;
   const editorial = plan.arrangement === "editorial";
   const verse = plan.arrangement === "verse";
-  const leading = language === "ar" ? "right" : "left";
-  const trailing = language === "ar" ? "left" : "right";
-  const align = plan.textAlign === "leading" ? leading : plan.textAlign === "trailing" ? trailing : "center";
+  const align = "center";
   const measure = Math.max(300, Math.min(476, plan.textWidth));
   const nameSize = Math.max(44, Math.min(78, plan.nameSize));
   function box(y: number, height: number, size: number, width = measure, x = 270): TextPlacement {

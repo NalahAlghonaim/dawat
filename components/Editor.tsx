@@ -1,4 +1,4 @@
-import { moveMotifText } from "../lib/composition";
+import { editableComposition, moveMotifText } from "../lib/composition";
 import { TonePicker } from "./TonePicker";
 import { CompositionEditor } from "./CompositionEditor";
 import {
@@ -60,6 +60,11 @@ export function Editor({
         </select>
       </div>
       {onTone && <TonePicker ui={ui} tone={tone} onChange={onTone} />}
+      <details className="text-customisation" open>
+        <summary>{t("تنسيق كل نص", "Style each text block")}</summary>
+        <CompositionEditor language={ui} paper={inv.design.paper} ink={inv.design.ink} composition={editableComposition(inv.design)}
+          change={composition => onChange({ ...inv, design: { ...inv.design, composition } })} />
+      </details>
       <div className="fields-grid">
         {fields.map(([k, ar, en]) => (
           <label className={["date", "time"].includes(k) ? "" : "wide"} key={k}>
@@ -116,6 +121,20 @@ export function Editor({
           </small>}
         </label>
       </div>
+      {format === "web" && <section className="web-options">
+        <h3>{t("تجربة الضيف", "Guest experience")}</h3>
+        <label>{t("طريقة فتح الدعوة", "Opening style")}
+          <select value={inv.opening ?? "envelope"} onChange={event => onChange({ ...inv, opening: event.target.value as Invitation["opening"] })}>
+            <option value="envelope">{t("ظرف", "Envelope")}</option>
+            <option value="reveal">{t("بطاقة تنكشف", "Card reveal")}</option>
+            <option value="curtain">{t("ستائر", "Curtains")}</option>
+            <option value="build">{t("تظهر بالتدريج", "Build up")}</option>
+          </select>
+        </label>
+        <label className="check-label"><input type="checkbox" checked={inv.showCalendar !== false} onChange={event => onChange({ ...inv, showCalendar: event.target.checked })} />{t("إضافة للتقويم", "Add to calendar")}</label>
+        <label className="check-label"><input type="checkbox" checked={inv.showLocation !== false} onChange={event => onChange({ ...inv, showLocation: event.target.checked })} />{t("إظهار الموقع", "Show location")}</label>
+        <label>{t("رابط الموقع (اختياري)", "Location link (optional)")}<input type="url" dir="ltr" placeholder="https://maps.google.com/…" value={inv.locationUrl ?? ""} onChange={event => onChange({ ...inv, locationUrl: event.target.value })} /></label>
+      </section>}
       <section
         className="palette-editor"
         aria-label={t("ألوان الدعوة", "Invitation colours")}
@@ -267,14 +286,12 @@ export function Editor({
                   {t("الرسمة المولّدة", "Generated artwork")}
                 </option>
               )}
-              {templates.map((tmp) => (
+              {templates.filter((tmp, index) => templates.findIndex(other => other.design.motif === tmp.design.motif) === index).map((tmp) => (
                 <option key={tmp.key} value={tmp.design.motif}>
                   {tmp[ui]}
                 </option>
               ))}
-              <option value="jasmine">{t("زهر الفلّ", "Jasmine sprigs")}</option>
               <option value="chandelier">{t("ثريّا", "Chandelier")}</option>
-              <option value="plain">{t("من دون رسم", "Type only")}</option>
             </select>
           </label>
         </div>
@@ -299,10 +316,7 @@ export function Editor({
             </label>
           </div>
         )}
-        {inv.design.composition && (
-          <CompositionEditor language={ui} composition={inv.design.composition}
-            change={composition => onChange({ ...inv, design: { ...inv.design, composition } })} />
-        )}
+
       </details>
     </div>
   );

@@ -67,3 +67,11 @@ The pending local release adds WhatsApp sharing and a JPEG preview derived from 
 Claude Haiku 5.5 handles a standard brief, references, wording and layout in one request. Optional custom illustrations use OpenAI. The Nebius sponsor flow is available at /?engine=nebius and reports actual completion telemetry when invoked. Templates, changes to lettering, free ornament animation and exports run on the device. Options include Umm al-Qura Hijri dates, guest forms of address, Aref Ruqaa and Reem Kufi. The preview takes priority on smaller screens and draft storage errors release the editor.
 
 The owner is handling builds, tests and paid calls. No live RSVP, message or AI request was made during this update.
+
+## Personalisation and guest-page update
+
+Local changes add text-block controls for alignment, centering, position, width, size, colour and typeface across presets and generated designs. Text defaults to centered. The gallery includes fourteen designs with occasion and minimal filters. Guest options include envelope, card reveal, curtain and build openings, calendar visibility and location links.
+
+The hosted invitation fills the page without studio navigation. RSVP opens in a native dialog using the existing account or anonymous-guest flow. Existing published letters from the last release receive the current approved interaction script when served. Language is selected on the server from the URL and preference cookie, then supplied to studio and account initial rendering. Dashboard cards use responsive spacing.
+
+Keyboard focus, labelled controls, low-contrast feedback, native dialog Escape/focus behavior and reduced-motion styling are included. Builds, tests and paid calls remain reserved for the owner. This update is local and awaits release approval.

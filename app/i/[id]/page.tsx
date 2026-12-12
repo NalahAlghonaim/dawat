@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { AccountShell } from "../../../components/AccountShell";
+import { GuestInvitation as Invitation } from "../../../components/GuestInvitation";
 import { publishedInvitation } from "../../../lib/published-invitation";
 
 export default async function GuestInvitation({ params, searchParams }: {
@@ -11,11 +11,5 @@ export default async function GuestInvitation({ params, searchParams }: {
   if (!event) notFound();
   const { lang } = await searchParams;
   const language = lang === "en" || lang === "ar" ? lang : event.language;
-  return <AccountShell language={language}>
-    <iframe className="guest-frame" title={event.title} src={"/i/" + id + "/letter"}
-      sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads" referrerPolicy="no-referrer" />
-    <a className="primary" href={"/rsvp/" + id + "?lang=" + language}>
-      {language === "ar" ? "تأكيد الحضور" : "RSVP"}
-    </a>
-  </AccountShell>;
+  return <Invitation id={id} title={event.title} language={language} />;
 }

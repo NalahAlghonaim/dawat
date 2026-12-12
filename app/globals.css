@@ -1421,3 +1421,49 @@ select {
   color: var(--wine);
   text-underline-offset: 3px;
 }
+
+.text-customisation, .web-options {
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  padding: 18px;
+  margin-block: 18px;
+  background: #fffefa;
+}
+.text-customisation > summary { cursor: pointer; font-weight: 600; }
+.composition-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
+.composition-editor label, .web-options > label { display: grid; gap: 7px; min-width: 0; }
+.composition-editor select, .web-options select, .web-options input[type=url] { width: 100%; border: 1px solid var(--edge); border-radius: 8px; padding: 10px; background: white; }
+.composition-editor input[type=range] { width: 100%; min-height: 44px; accent-color: var(--wine); }
+.composition-editor button { border: 1px solid var(--wine); border-radius: 8px; min-height: 44px; padding: 10px; }
+.web-options { display: grid; gap: 14px; }
+.web-options .check-label { display: flex; }
+:focus-visible { outline: 3px solid #78526d; outline-offset: 4px; }
+button, select, .account-page a { min-height: 44px; }
+.account-page { max-width: 1120px; padding: 28px clamp(18px, 4vw, 56px) 64px; }
+.account-page > header { padding-bottom: 22px; border-bottom: 1px solid var(--edge); gap: 20px; }
+.account-page > header > a { font-family: var(--display); font-size: 25px; color: var(--wine); text-decoration: none; }
+.account-page nav { gap: 20px; }
+.account-card { background: #fffefa; box-shadow: 0 8px 35px #48343a08; border-radius: 20px; }
+.account-card form { max-width: none; }
+.account-card input, .account-card select { min-height: 46px; }
+.account-card input[type=radio] { min-height: auto; }
+.host-events { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.host-events .account-card { margin: 0; min-width: 0; }
+.host-heading { margin-block: 24px; }
+.guest-invitation { position: fixed; inset: 0; background: #f8f4ed; }
+.guest-invitation > iframe { display: block; border: 0; width: 100%; height: 100%; }
+.guest-rsvp-button { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); inset-inline-end: 22px; background: #592c3d; color: white; border-radius: 30px; padding: 12px 26px; box-shadow: 0 4px 20px #29172133; }
+.rsvp-dialog { margin: auto; padding: 20px; width: min(540px, 94vw); max-height: 90svh; overflow: auto; border: 1px solid var(--edge); border-radius: 22px; background: #fcfaf6; }
+.rsvp-dialog::backdrop { background: #21192380; backdrop-filter: blur(8px); }
+.close-rsvp { display: block; margin-inline-start: auto; padding: 10px 18px; border: 1px solid var(--edge); border-radius: 24px; }
+.inline-rsvp .account-card { padding: 14px; border: 0; box-shadow: none; margin: 0; }
+.template-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 18px; }
+.template-filters button { border: 1px solid var(--edge); border-radius: 24px; padding: 8px 15px; }
+.template-filters button[aria-pressed=true] { background: var(--wine); color: white; }
+@media (max-width: 700px) {
+  .host-events { grid-template-columns: minmax(0, 1fr); }
+  .account-page > header { align-items: start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .account-card { animation: veil-in 240ms ease-out; }
+}

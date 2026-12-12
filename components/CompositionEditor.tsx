@@ -1,14 +1,18 @@
 import { useState } from "react";
 import { minimumTextBoxes, type Composition, type CompositionField, type TextPlacement } from "../lib/composition";
-import type { Language } from "../lib/invitation";
+import { readableInk, type Language } from "../lib/invitation";
 
 export function CompositionEditor({
   composition,
   language,
   change,
+  paper,
+  ink,
 }: {
   composition: Composition;
   language: Language;
+  paper: string;
+  ink: string;
   change: (composition: Composition) => void;
 }) {
   const [field, setField] = useState<CompositionField>("names");
@@ -36,6 +40,19 @@ export function CompositionEditor({
       <label>{t("تعديل موضع النص", "Adjust text placement")}
         <select value={field} onChange={event => setField(event.target.value as CompositionField)}>
           {fields.map(([id, ar, en]) => <option key={id} value={id}>{t(ar, en)}</option>)}
+        </select>
+      </label>
+      <button type="button" onClick={() => edit({ x: 270, align: "center" })}>{t("توسيط النص", "Centre text")}</button>
+      <label>{t("لون النص", "Text colour")}
+        <input type="color" value={box.colour ?? ink} onChange={event => edit({ colour: event.target.value })} />
+      </label>
+      {readableInk(paper, box.colour ?? ink) !== (box.colour ?? ink) && <p role="status">{t("تباين النص منخفض. اختاري لونًا أوضح.", "Text contrast is low. Choose a clearer colour.")}</p>}
+      <button type="button" onClick={() => edit({ colour: undefined, font: undefined })}>{t("ألوان وخط التصميم", "Use design colour and font")}</button>
+      <label>{t("خط النص", "Text font")}
+        <select value={box.font ?? ""} onChange={event => edit({ font: (event.target.value || undefined) as TextPlacement["font"] })}>
+          <option value="">{t("خط التصميم", "Design font")}</option>
+          <option value="classic">Amiri / Georgia</option><option value="modern">Plex Arabic</option>
+          <option value="kufi">Reem Kufi</option><option value="ruqaa">Aref Ruqaa</option>
         </select>
       </label>
       <label>{t("الموضع الأفقي", "Horizontal position")}

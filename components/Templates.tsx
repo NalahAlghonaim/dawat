@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { templateSample, templates, type Language } from "../lib/invitation";
 import { drawFrame, makeLayers } from "../lib/render";
 import { Icon } from "./Icon";
@@ -67,6 +67,19 @@ export function Templates({
   selected: string | null;
   choose: (id: string) => void;
 }) {
+  const [occasion, setOccasion] = useState("all");
+  const groups = [
+    ["all", "الكل", "All"], ["wedding", "زفاف", "Wedding"], ["engagement", "ملكة", "Engagement"], ["simple", "بسيط", "Minimal"], ["graduation", "تخرج", "Graduation"],
+    ["birthday", "ميلاد", "Birthday"], ["eid", "عيد", "Eid"], ["dinner", "عشاء", "Dinner"],
+    ["baby", "مولود", "Baby"], ["launch", "افتتاح", "Launch"],
+  ];
+  const membership: Record<string, string[]> = {
+    wedding: ["najd", "layl", "ward", "milkah", "ivory", "jasmine"],
+    graduation: ["grad", "graduation"],
+    engagement: ["milkah", "ward", "jasmine"],
+    simple: ["ivory", "graduation", "dinner", "launch"],
+  };
+  const shown = templates.filter(template => occasion === "all" || (membership[occasion] ?? [occasion]).includes(template.key));
   return (
     <div>
       <h2>{ui === "ar" ? "مجموعة القوالب" : "Template collection"}</h2>
@@ -75,8 +88,11 @@ export function Templates({
           ? "اختاري التصميم، ثم عدّلي ألوانه وكلماته."
           : "Pick a design and edit its colours and wording."}
       </p>
+      <div className="template-filters" role="group" aria-label={ui === "ar" ? "المناسبة" : "Occasion"}>
+        {groups.map(([key, ar, en]) => <button key={key} aria-pressed={occasion === key} onClick={() => setOccasion(key)}>{ui === "ar" ? ar : en}</button>)}
+      </div>
       <div className="template-grid">
-        {templates.map((template) => (
+        {shown.map((template) => (
           <TemplateCard
             key={template.key}
             template={template}

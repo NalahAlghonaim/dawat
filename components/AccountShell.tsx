@@ -1,10 +1,13 @@
 "use client";
+import { useInitialLanguage } from "./LanguageContext";
 import { signInDestination } from "../lib/invitation-links";
 import { useEffect, useState, type ReactNode } from "react";
 export function useAccountLanguage() {
-  const [language, setLanguage] = useState<"ar" | "en">("ar");
+  const initialLanguage = useInitialLanguage();
+  const [language, setLanguage] = useState<"ar" | "en">(initialLanguage);
   useEffect(() => {
-    const value = new URLSearchParams(location.search).get("lang") === "en" ? "en" : "ar";
+    const selected = new URLSearchParams(location.search).get("lang");
+    const value = selected === "ar" || selected === "en" ? selected : initialLanguage;
     setLanguage(value);
   }, []);
   return { language, t: (ar: string, en: string) => language === "ar" ? ar : en };

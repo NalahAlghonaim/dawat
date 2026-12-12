@@ -424,6 +424,9 @@ export async function makeLayers(
   if (l === "ar") fonts.push("24px Amiri");
   if (d.font === "kufi") fonts.push("36px ReemKufi");
   if (d.font === "ruqaa") fonts.push("36px ArefRuqaa");
+  const selectedFonts = Object.values(d.composition?.text ?? {}).map(box => box.font);
+  if (selectedFonts.includes("kufi")) fonts.push("36px ReemKufi");
+  if (selectedFonts.includes("ruqaa")) fonts.push("36px ArefRuqaa");
   await Promise.all(fonts.map(font => document.fonts.load(font)));
   const art = layer(width),
     heading = layer(width),
@@ -525,9 +528,13 @@ export async function makeLayers(
     const values = { ...f, date: dateLabel(f, l, inv.calendar), time: timeLabel(f.time, l) };
     for (const field of compositionFields) {
       const box = d.composition.text[field];
+      surfaces[field].ctx.fillStyle = /^#[0-9a-f]{6}$/i.test(box.colour ?? "") ? box.colour! : d.ink;
+      const family = box.font ? {
+        classic: serif, modern: sans, kufi: "ReemKufi, sans-serif", ruqaa: "ArefRuqaa, serif",
+      }[box.font] : undefined;
       textBlock(
         surfaces[field].ctx, values[field], box.y, box.height, box.size, box.width,
-        field === "title" || field === "names" ? displayFamily : d.font === "modern" ? sans : serif,
+        family ?? (field === "title" || field === "names" ? displayFamily : d.font === "modern" ? sans : serif),
         l, box.x, box.align,
       );
     }

@@ -165,15 +165,15 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, qua
     "<a " + extra + ' href="' + escape(href) + '">' + escape(title) + "</a>";
   const scheduled =
     validDate(f.date) && Boolean(timeLabel(f.time, inv.language));
-  const ics = scheduled
+  const ics = inv.showCalendar !== false && scheduled
     ? "data:text/calendar;charset=utf-8," + encodeURIComponent(calendar(inv))
     : "";
-  const map =
-    "https://www.google.com/maps/search/?api=1&query=" +
-    encodeURIComponent(f.venue);
+  const map = inv.locationUrl && /^https:\/\//i.test(inv.locationUrl)
+    ? inv.locationUrl
+    : "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(f.venue);
   const replies = rsvpUrl
     ? '<div class="actions">' +
-      link(rsvpUrl, t("سأحضر · تأكيد الحضور", "I’ll attend · RSVP"), 'target="_blank" rel="noreferrer"') +
+      link(rsvpUrl, t("سأحضر · تأكيد الحضور", "I’ll attend · RSVP"), 'class="rsvp-trigger"') +
       "</div>"
     : f.rsvp
     ? '<div class="actions">' +
@@ -218,7 +218,7 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, qua
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer"><title>${heading} · ${names}</title>
 <style>:root{--paper:${colors[0]};--ink:${colors[1]};--accent:${colors[2]}}${guestStyle}</style></head>
-<body><main><div class="toolbar"><button type="button" class="theme" hidden>${t("الوضع الليلي", "Dark mode")}</button></div>
+<body data-opening="${inv.opening ?? "envelope"}" data-motif="${d.motif}"><main><div class="toolbar"><button type="button" class="theme" hidden>${t("الوضع الليلي", "Dark mode")}</button></div>
 <details class="letter"><summary>
 <span class="mail" aria-hidden="true"><span class="note">${heading}</span><span class="lid"></span><span class="seal">✧</span></span>
 <span class="names">${names}</span>
@@ -231,7 +231,7 @@ ${f.date ? '<p class="event-date">' + escape(dateLabel(f, inv.language, inv.cale
 ${f.time ? "<p>" + escape(timeLabel(f.time, inv.language)) + " " + t("بتوقيت الرياض", "Riyadh time") + "</p>" : ""}
 ${f.venue ? "<p>" + escape(f.venue) + "</p>" : ""}${countdown}
 <div class="actions">${ics ? link(ics, t("إضافة للتقويم", "Add to calendar"), 'download="invitation.ics"') : ""}
-${f.venue ? link(map, t("فتح الخريطة", "Open map"), 'rel="noreferrer" target="_blank"') : ""}</div>${replies}
+${inv.showLocation !== false && (f.venue || inv.locationUrl) ? link(map, t("فتح الخريطة", "Open map"), 'rel="noreferrer" target="_blank"') : ""}</div>${replies}
 </section></div></details></main><script>${guestScript}</script></body></html>`;
   return new Blob([markup], { type: "text/html;charset=utf-8" });
 }

@@ -50,6 +50,10 @@ export interface Reference {
 }
 export interface Invitation {
   calendar?: CalendarDisplay;
+  opening?: "envelope" | "reveal" | "curtain" | "build";
+  showCalendar?: boolean;
+  showLocation?: boolean;
+  locationUrl?: string;
   language: Language;
   design: Design;
   facts: Facts;
@@ -188,6 +192,20 @@ export const templates: {
     },
   },
 ];
+templates.push(
+  ...([
+    ["ivory", "عاج هادئ", "Ivory Wedding", "plain", "#fbf7ef", "#51463e", "#af9575"],
+    ["jasmine", "ليلة فل", "Jasmine Wedding", "jasmine", "#f7f6ee", "#3c5143", "#8c997c"],
+    ["birthday", "يومك الحلو", "Birthday Peach", "petals", "#fff0e6", "#7c3d42", "#b57666"],
+    ["graduation", "بداية جديدة", "Minimal Graduation", "plain", "#f0f4f5", "#263d4d", "#677f8b"],
+    ["eid", "لمة عيد", "Eid Gathering", "arch", "#f5f0e4", "#405243", "#9a7d45"],
+    ["dinner", "على العشاء", "Dinner Invitation", "plain", "#283d37", "#f8eedf", "#c8ac80"],
+    ["baby", "فرحة مولود", "New Arrival", "ribbon", "#f4edf4", "#654d66", "#aa8ba8"],
+    ["launch", "افتتاح", "Launch Night", "weave", "#f3f1ec", "#323433", "#7a8679"],
+  ] as const).map(([key, ar, en, motif, paper, ink, accent]) => ({
+    key, ar, en, design: { motif, paper, ink, accent, layout: "ground" as const, font: "classic" as const },
+  })),
+);
 export const sampleFacts: Record<Language, Facts> = {
   ar: {
     title: "دعوة زفاف",
@@ -211,7 +229,20 @@ export const sampleFacts: Record<Language, Facts> = {
 export function templateSample(key: string | null, language: Language, tone: GuestTone = "plural"): Facts {
   const facts = { ...sampleFacts[language] };
   const ar = language === "ar";
-  if (key === "grad") {
+  const occasions: Record<string, [string, string, string, string]> = {
+    birthday: ["دعوة عيد ميلاد", "Birthday celebration", "يسعدنا حضوركم ومشاركتنا فرحة عيد الميلاد", "Join us for a birthday celebration."],
+    eid: ["لمة عيد", "An Eid gathering", "كل عام وأنتم بخير، يسعدنا حضوركم في لمّة العيد", "Celebrate Eid with us, good company and warm wishes."],
+    dinner: ["دعوة عشاء", "Dinner together", "يسعدنا حضوركم ومشاركتنا أمسية جميلة", "Join us for dinner and an evening together."],
+    baby: ["فرحة مولود", "Welcome, little one", "يسعدنا حضوركم ومشاركتنا فرحة مولودنا", "Join us to celebrate our new arrival."],
+    launch: ["دعوة افتتاح", "You are invited", "يسرنا حضوركم ومشاركتنا حفل الافتتاح", "Join us to celebrate our opening."],
+  };
+  if (key && occasions[key]) {
+    const copy = occasions[key];
+    facts.title = copy[ar ? 0 : 1];
+    facts.wording = copy[ar ? 2 : 3];
+    facts.names = ar ? "نورة" : "Noura";
+  }
+  if (key === "grad" || key === "graduation") {
     facts.title = ar ? "دعوة تخرّج" : "A graduation invitation";
     facts.names = ar ? "ريم" : "Reem";
     facts.wording = ar
