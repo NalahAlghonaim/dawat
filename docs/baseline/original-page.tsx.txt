@@ -1,0 +1,30 @@
+export default function Home() {
+  return (
+    <main className="min-h-screen bg-stone-50 px-6 py-10 text-stone-800 sm:px-12">
+      <header className="mx-auto flex max-w-5xl items-center justify-between border-b border-stone-200 pb-6">
+        <span className="text-lg tracking-wide">invitations</span>
+        <span lang="ar" dir="rtl" className="text-xl">دعوات</span>
+      </header>
+      <section className="mx-auto grid max-w-5xl items-center gap-12 py-16 sm:py-24 md:grid-cols-2">
+        <div>
+          <p className="mb-5 text-xs font-medium uppercase tracking-[0.2em] text-stone-500">A reason to gather</p>
+          <h1 className="max-w-lg font-serif text-5xl leading-tight sm:text-6xl">For the moments<br />we share.</h1>
+          <p lang="ar" dir="rtl" className="mt-6 text-start text-2xl leading-loose">للمناسبات التي تجمعنا</p>
+          <p className="mt-6 max-w-md text-base leading-7 text-stone-600">A space for wedding, engagement and celebration invitations, in Arabic and English.</p>
+          <p className="mt-8 text-sm text-stone-500">The invitation studio is taking shape. Accounts and editing are coming next.</p>
+        </div>
+        <article aria-label="Sample wedding invitation" className="mx-auto w-full max-w-sm border border-stone-300 bg-[#f5efe2] p-5 shadow-sm">
+          <div className="flex min-h-96 flex-col items-center justify-center border border-[#b8a17b] px-6 py-12 text-center text-[#514633]">
+            <p lang="ar" dir="rtl" className="text-lg">بكل حب ندعوكم لحفل زفاف</p>
+            <h2 lang="ar" dir="rtl" className="mt-8 font-serif text-4xl leading-relaxed">نورة و خالد</h2>
+            <p className="mt-3 font-serif text-2xl">Noura &amp; Khalid</p>
+            <span aria-hidden="true" className="my-8 h-px w-12 bg-[#b8a17b]" />
+            <p className="text-sm uppercase tracking-widest">Together with our families</p>
+            <p className="mt-3 text-sm">An evening to celebrate together</p>
+          </div>
+          <p className="mt-4 text-center text-xs text-stone-500">Sample invitation · fictional names</p>
+        </article>
+      </section>
+    </main>
+  );
+}

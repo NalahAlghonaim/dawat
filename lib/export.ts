@@ -1,0 +1,219 @@
+import {
+  dateLabel,
+  timeLabel,
+  validDate,
+  videoSeconds,
+  type Invitation,
+  type Soundtrack,
+} from "./invitation";
+import { guestStyle, guestScript } from "./guest-style";
+import { soundtrackBuffer } from "./sound";
+import {
+  drawFrame,
+  revealSeconds,
+  HEIGHT,
+  poster,
+  SECONDS,
+  WIDTH,
+  type Layers,
+} from "./render";
+export function saveFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+export function png(layers: Layers): Promise<Blob> {
+  return new Promise((resolve, reject) =>
+    poster(layers).toBlob(
+      (b) => (b ? resolve(b) : reject(Error("PNG"))),
+      "image/png",
+    ),
+  );
+}
+export async function mp4(
+  layers: Layers,
+  progress: (p: number) => void,
+  requestedSeconds = SECONDS,
+  sound?: Soundtrack,
+) {
+  const {
+    Output,
+    BufferTarget,
+    Mp4OutputFormat,
+    CanvasSource,
+    canEncodeVideo,
+    AudioBufferSource,
+    canEncodeAudio,
+  } = await import("mediabunny");
+  const canvas = document.createElement("canvas");
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
+  const opts = { width: WIDTH, height: HEIGHT, bitrate: 4_000_000 };
+  const codec = (await canEncodeVideo("avc", opts))
+    ? "avc"
+    : (await canEncodeVideo("vp9", opts))
+      ? "vp9"
+      : null;
+  if (!codec) throw Error("codec");
+  const target = new BufferTarget();
+  const output = new Output({
+    format: new Mp4OutputFormat({ fastStart: "in-memory" }),
+    target,
+  });
+  const source = new CanvasSource(canvas, { codec, bitrate: opts.bitrate });
+  const fps = 30;
+  const duration = videoSeconds(requestedSeconds);
+  output.addVideoTrack(source, { frameRate: fps });
+  const buffer = await soundtrackBuffer(sound, duration);
+  let audio: InstanceType<typeof AudioBufferSource> | undefined;
+  if (buffer) {
+    const config = {
+      numberOfChannels: buffer.numberOfChannels,
+      sampleRate: buffer.sampleRate,
+      bitrate: 128000,
+    };
+    const codec = (await canEncodeAudio("aac", config))
+      ? "aac"
+      : (await canEncodeAudio("opus", config))
+        ? "opus"
+        : null;
+    if (!codec) throw Error("audio-codec");
+    audio = new AudioBufferSource({ codec, bitrate: config.bitrate });
+    output.addAudioTrack(audio);
+  }
+  try {
+    await output.start();
+    if (audio && buffer) {
+      await audio.add(buffer);
+      audio.close();
+    }
+    for (let i = 0; i < duration * fps; i++) {
+      if (i <= Math.ceil(revealSeconds * fps))
+        drawFrame(canvas, layers, i / fps);
+      await source.add(i / fps, 1 / fps);
+      if (i % 8 === 0) {
+        progress(Math.round((i * 100) / (duration * fps)));
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    source.close();
+    await output.finalize();
+    return new Blob([target.buffer!], { type: "video/mp4" });
+  } catch (error) {
+    if (output.state === "started") await output.cancel();
+    throw error;
+  }
+}
+function escape(s: string) {
+  return s.replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ]!,
+  );
+}
+function calendar(inv: Invitation) {
+  const f = inv.facts;
+  const stamp = (d: Date) =>
+    d
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .replace(/\.\d{3}Z/, "Z");
+  const quote = (s: string) =>
+    s
+      .replace(/\\/g, "\\\\")
+      .replace(/[\r\n]+/g, "\\n")
+      .replace(/[,;]/g, "\\$&");
+  const content = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Dawat//Invitations//EN",
+    "BEGIN:VEVENT",
+    "UID:" + crypto.randomUUID() + "@dawat.local",
+    "DTSTAMP:" + stamp(new Date()),
+    "DTSTART:" + stamp(new Date(f.date + "T" + f.time + ":00+03:00")),
+    "SUMMARY:" + quote(f.title + " · " + f.names),
+    "LOCATION:" + quote(f.venue),
+    "DESCRIPTION:" + quote(f.wording),
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  return content.join("\r\n") + "\r\n";
+}
+export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string) {
+  const f = inv.facts,
+    ar = inv.language === "ar",
+    t = (a: string, e: string) => (ar ? a : e),
+    d = inv.design;
+  const link = (href: string, title: string, extra = "") =>
+    "<a " + extra + ' href="' + escape(href) + '">' + escape(title) + "</a>";
+  const scheduled =
+    validDate(f.date) && Boolean(timeLabel(f.time, inv.language));
+  const ics = scheduled
+    ? "data:text/calendar;charset=utf-8," + encodeURIComponent(calendar(inv))
+    : "";
+  const map =
+    "https://www.google.com/maps/search/?api=1&query=" +
+    encodeURIComponent(f.venue);
+  const replies = rsvpUrl
+    ? '<div class="actions">' +
+      link(rsvpUrl, t("سأحضر · تأكيد الحضور", "I’ll attend · RSVP"), 'target="_blank" rel="noreferrer"') +
+      "</div>"
+    : f.rsvp
+    ? '<div class="actions">' +
+      [t("سأحضر", "I’ll attend"), t("أعتذر عن الحضور", "I can’t attend")]
+        .map((s) =>
+          link(
+            "mailto:" +
+              f.rsvp +
+              "?subject=" +
+              encodeURIComponent(f.names + " · " + s) +
+              "&body=" +
+              encodeURIComponent(s + "\n" + t("الاسم: ", "Name: ")),
+            s,
+          ),
+        )
+        .join("") +
+      "</div><small>" +
+      t(
+        "يُرسل الرد من بريدك إلى صاحب الدعوة.",
+        "Send your reply to the host from your email app.",
+      ) +
+      "</small>"
+    : "";
+  const colors = [d.paper, d.ink, d.accent].map((color) =>
+    /^#[0-9a-f]{6}$/i.test(color) ? color : "#776753",
+  );
+  const heading = escape(f.title);
+  const names = escape(f.names);
+  const countdown = scheduled
+    ? `<p class="countdown" data-start="${escape(f.date + "T" + f.time + ":00+03:00")}"
+    data-label="${t("باقي على الموعد", "Time to celebrate")}" data-units="${t("يوم|ساعة|دقيقة|ثانية", "d|h|min|s")}"
+    data-started="${t("حلّ موعد المناسبة", "The event has begun")}"></p>`
+    : "";
+  const markup = `<!doctype html>
+<html lang="${inv.language}" dir="${ar ? "rtl" : "ltr"}"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>${heading} · ${names}</title>
+<style>:root{--paper:${colors[0]};--ink:${colors[1]};--accent:${colors[2]}}${guestStyle}</style></head>
+<body><main><div class="toolbar"><button type="button" class="theme" hidden>${t("الوضع الليلي", "Dark mode")}</button></div>
+<details class="letter"><summary>
+<span class="mail" aria-hidden="true"><span class="note">${heading}</span><span class="lid"></span><span class="seal">✧</span></span>
+<span class="names">${names}</span>
+<span class="label open-label">${t("افتحوا الدعوة", "Open invitation")}</span>
+<span class="label close-label">${t("إغلاق الظرف", "Close envelope")}</span>
+</summary><div class="spread"><img class="poster" width="1080" height="1920" alt="${heading} · ${names}"
+ src="${poster(layers).toDataURL("image/webp", 0.93)}"><section class="copy">
+<p>${heading}</p><h1>${names}</h1><p>${escape(f.wording)}</p><p>${escape(dateLabel(f, inv.language))}</p>
+<p>${escape(timeLabel(f.time, inv.language))} ${t("بتوقيت الرياض", "Riyadh time")}</p><p>${escape(f.venue)}</p>${countdown}
+<div class="actions">${ics ? link(ics, t("إضافة للتقويم", "Add to calendar"), 'download="invitation.ics"') : ""}
+${f.venue ? link(map, t("فتح الخريطة", "Open map"), 'rel="noreferrer" target="_blank"') : ""}</div>${replies}
+</section></div></details></main><script>${guestScript}</script></body></html>`;
+  return new Blob([markup], { type: "text/html;charset=utf-8" });
+}

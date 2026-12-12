@@ -1,0 +1,38 @@
+# Local release candidate · 12 December 2026
+
+The Saudi Arabic studio is running locally on port 3214. The separate private Invitations checkout still matches all nine recorded source and configuration hashes. The owner authorized the public GitHub repository NalahAlghonaim/dawat. The original private checkout remains separate.
+
+## Verified locally
+
+- The Next.js production build, TypeScript checks and offline provider contract tests pass.
+- A separate real English text-only generation kept quoted wording exact, converted Arabic-Indic time digits and left the absent date and venue empty.
+- The first Chrome run selected the original four templates, uploaded original artwork, generated a real Saudi Arabic invitation through Qwen, edited Arabic and mixed-script names and wording, and reopened the saved draft.
+- PNG and MP4 both measured 1080 × 1920. Chrome decoded the 14-second video and distinct opening and hold frames. The downloaded guest HTML opened independently with the edited wording, map, calendar event at the correct UTC instant and optional RSVP mail link.
+- The browser check exercised missing-field validation, rejected an invalid generation request and checked horizontal overflow and the English heading/selector alignment at 390 pixels. The full run passed against the production build on port 3214. The fictional export files and studio screenshots are in evidence/local-v1.
+- Sponsor adapter checks used fabricated responses to verify request construction, model telemetry, error handling and reference-image transport. At that early test, neither provider account was configured for live inference.
+
+## Guest invitations and soundtracks
+
+The current production build passed TypeScript, the provider contract suite and the expanded Chrome studio test. All six templates were selected. The model generated an invitation from a Saudi Arabic brief and reference. Editable wording survived a reload. Chrome decoded a 1080 × 1920 PNG, a moving 14-second silent MP4, a 20-second MP4 with the CC0 piano recording and a 10-second MP4 with audio imported from the previous export. The test measured nonzero audio samples in both music exports and rejected a silent MP4 as a sound source. The imported clip persisted after reopening the studio.
+
+The guest-page check exercised the preview and downloaded envelope, keyboard opening, dark mode, Riyadh countdown through the start time, map, calendar, email RSVP and a phone-sized guest page with JavaScript disabled. A separate visual pass inspected the Arabic gallery, engagement card, and closed and open envelopes. Fictional local examples are in evidence/local-v2. Source research and recording attribution are in docs/DISCLOSURES.md.
+
+## Studio and sponsor update
+
+Six editable templates share the export renderer. Hosts can set paper, ink and accent, add framing or ornament, and keep uploaded artwork in its original colours. Video uses a layered reveal at 30 fps. The three occasion collections offer nine CC0 recordings with independent preview, pause, seeking and selection. The Shelled-generated TypeScript playback controller is integrated in the music picker. Its private screenshot and feedback draft are in the ignored evidence/private folder.
+
+The production browser test passed real local generation, six templates, a reference, saved text edits, palette changes, all three occasion tabs, seeking, quick track switching, cancel and selection. It decoded a 1080 × 1920 PNG, silent 14-second MP4, audible 20-second library MP4, and a 10-second MP4 with imported audio. The standalone guest page passed the map, calendar, RSVP and mobile checks. Fictional artifacts are in evidence/local-v3.
+
+Open Build, Nebius and Shelled are selected in the event portal. The authenticated Nebius catalog included the configured Qwen model. The single authorized design request received HTTP 402 Payment Required from Nebius. There was no successful cloud completion or token telemetry. The installed local Qwen model can generate invitations on this machine. The studio exposes an explicit on-device choice when that model is running.
+
+## Release status
+
+The Merry Shipmas dashboard showed “Create your project.” The public source repository is https://github.com/NalahAlghonaim/dawat. Vercel deployment, project registration, outside-user feedback and submission are pending. Recheck ms_next_step before submission. See docs/TRACKS.md. Restart locally with `npm run studio`.
+
+## Accounts and bilingual RSVP
+
+Prepared Supabase email/password sign-in, account creation, private host drafts, guest links and host-visible RSVP replies. The guest path offers account sign-in or a name-only anonymous session. Replies use one record per invitation and identity and can be updated. Drafts remain private. Publishing and disabling a guest link are explicit host actions.
+
+English testers can open /?lang=en. New samples switch invitation language with the interface. Existing custom wording is preserved. Account and RSVP pages have Arabic and English controls.
+
+The SQL migration is supabase/migrations/20261212_accounts_rsvp.sql. It enables row-level security, owner-only drafts and attendee-specific reply access. Saving the invitation and its private draft uses one database transaction. The browser uses the publishable key. TypeScript and the production build passed. The owner supplied Supabase settings. A read-only project check accepted the public key and returned PGRST205 because the invitation table is absent. The database migration and anonymous sign-in configuration are pending. Live authentication, database policies and persistence have not been exercised. The owner will configure the database and perform the live tests. No paid AI generation was invoked for this update.

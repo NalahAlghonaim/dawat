@@ -1,0 +1,273 @@
+export type Language = "ar" | "en";
+export type Format = "image" | "video" | "web";
+export const motifs = [
+  "garden",
+  "arch",
+  "weave",
+  "petals",
+  "plain",
+  "ribbon",
+  "scholar",
+] as const;
+export type Motif = (typeof motifs)[number];
+export type Layout = "crown" | "ground";
+export type Finish = "simple" | "frame" | "ornament";
+export interface Design {
+  motif: Motif;
+  paper: string;
+  ink: string;
+  accent: string;
+  layout: Layout;
+  font: "classic" | "modern";
+  finish?: Finish;
+  tintArtwork?: boolean;
+}
+export interface Facts {
+  title: string;
+  names: string;
+  wording: string;
+  date: string;
+  time: string;
+  venue: string;
+  rsvp: string;
+}
+export interface Reference {
+  id: string;
+  image: string;
+  preview: string;
+  colours: string[];
+  balance: Layout;
+  focus: "palette" | "composition" | "mood" | "artwork";
+  note: string;
+}
+export interface Invitation {
+  language: Language;
+  design: Design;
+  facts: Facts;
+  artwork: string | null;
+  artworkMode?: "panel" | "background";
+}
+export interface Proof {
+  provider: "local" | "nebius";
+  model: string;
+  latencyMs: number;
+  tokensPerSec: number | null;
+  completionTokens?: number;
+  promptTokens?: number;
+}
+export interface Draft {
+  version: 1;
+  ui: Language;
+  invitation: Invitation;
+  format: Format;
+  brief: string;
+  references: Reference[];
+  template: string | null;
+  proof: Proof | null;
+  sample: boolean;
+  videoSeconds?: number;
+  soundtrack?: Soundtrack;
+}
+export type Soundtrack =
+  | { kind: "silent" | "piano" }
+  | { kind: "library"; id: string }
+  | { kind: "upload"; name: string; clip: Blob };
+export const maxVideoSeconds = 20;
+export const videoDurations = [10, 14, maxVideoSeconds];
+export function videoSeconds(value?: number) {
+  return value !== undefined && videoDurations.includes(value) ? value : 14;
+}
+export const limits = {
+  title: 56,
+  names: 80,
+  wording: 220,
+  venue: 110,
+  rsvp: 120,
+};
+export const templates: {
+  key: string;
+  ar: string;
+  en: string;
+  design: Design;
+}[] = [
+  {
+    key: "najd",
+    ar: "روضة نجد",
+    en: "Najd Garden",
+    design: {
+      motif: "garden",
+      layout: "ground",
+      paper: "#f8f3e7",
+      ink: "#35453a",
+      accent: "#88754b",
+      font: "classic",
+    },
+  },
+  {
+    key: "layl",
+    ar: "ليلة نيليّة",
+    en: "Indigo Night",
+    design: {
+      motif: "arch",
+      layout: "crown",
+      paper: "#202e50",
+      ink: "#fbefce",
+      accent: "#c9aa73",
+      font: "classic",
+    },
+  },
+  {
+    key: "nasij",
+    ar: "نسيج الرّمّان",
+    en: "Pomegranate Weave",
+    design: {
+      motif: "weave",
+      layout: "ground",
+      paper: "#f6e4d7",
+      ink: "#682a37",
+      accent: "#a6574f",
+      font: "modern",
+    },
+  },
+  {
+    key: "ward",
+    ar: "بتلات الورد",
+    en: "Rose Petals",
+    design: {
+      motif: "petals",
+      layout: "crown",
+      paper: "#f9edeb",
+      ink: "#56354a",
+      accent: "#ab798c",
+      font: "classic",
+    },
+  },
+  {
+    key: "milkah",
+    ar: "شريط المِلكة",
+    en: "Engagement Ribbon",
+    design: {
+      motif: "ribbon",
+      layout: "ground",
+      paper: "#f7eee6",
+      ink: "#533540",
+      accent: "#9f667a",
+      font: "classic",
+    },
+  },
+  {
+    key: "grad",
+    ar: "وشاح التخرّج",
+    en: "Graduation Tassel",
+    design: {
+      motif: "scholar",
+      layout: "ground",
+      paper: "#f6f1e5",
+      ink: "#1e384a",
+      accent: "#92743e",
+      font: "classic",
+    },
+  },
+];
+export const sampleFacts: Record<Language, Facts> = {
+  ar: {
+    title: "دعوة زفاف",
+    names: "نورة وخالد",
+    wording: "بكلّ الحب، ندعوكم لمشاركتنا فرحة زفافنا",
+    date: "2027-02-12",
+    time: "20:00",
+    venue: "حديقة الدار، الدرعية",
+    rsvp: "",
+  },
+  en: {
+    title: "A wedding invitation",
+    names: "Noura & Khalid",
+    wording: "Please join us and our families for our wedding celebration.",
+    date: "2027-02-12",
+    time: "20:00",
+    venue: "Al Dar Garden, Diriyah",
+    rsvp: "",
+  },
+};
+export function templateSample(key: string | null, language: Language): Facts {
+  const facts = { ...sampleFacts[language] };
+  const ar = language === "ar";
+  if (key === "grad")
+    return {
+      ...facts,
+      title: ar ? "دعوة تخرّج" : "A graduation invitation",
+      names: ar ? "ريم" : "Reem",
+      wording: ar
+        ? "تمّت بحمد الله رحلة الدراسة، ويسعدني تشاركوني فرحة تخرّجي"
+        : "Join me to celebrate my graduation and the beginning of a new chapter.",
+    };
+  if (key === "milkah")
+    return {
+      ...facts,
+      title: ar ? "دعوة مِلكة" : "An engagement invitation",
+      wording: ar
+        ? "بكلّ المحبّة، نعزمكم على مِلكتنا ونفرح بوجودكم بيننا"
+        : "Our families would love you to join us to celebrate our engagement.",
+    };
+  return facts;
+}
+export function initialDraft(): Draft {
+  return {
+    version: 1,
+    ui: "ar",
+    invitation: {
+      language: "ar",
+      facts: { ...sampleFacts.ar },
+      design: { ...templates[0].design },
+      artwork: null,
+    },
+    brief: "",
+    references: [],
+    format: "image",
+    template: "najd",
+    proof: null,
+    sample: true,
+  };
+}
+export function dateLabel(facts: Facts, language: Language) {
+  if (!validDate(facts.date)) return "";
+  return new Intl.DateTimeFormat(
+    language === "ar" ? "ar-SA-u-ca-gregory" : "en-GB",
+    {
+      weekday: "long",
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    },
+  ).format(new Date(facts.date + "T12:00:00Z"));
+}
+export function validDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(value + "T12:00:00Z");
+  return Number.isFinite(+d) && d.toISOString().slice(0, 10) === value;
+}
+export function timeLabel(time: string, lang: Language) {
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return "";
+  return new Intl.DateTimeFormat(lang === "ar" ? "ar-SA" : "en-GB", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+    timeZone: "UTC",
+  }).format(new Date("2000-01-01T" + time + ":00Z"));
+}
+export function luminance(hex: string) {
+  const v = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2];
+}
+export function readableInk(paper: string, ink: string) {
+  const a = luminance(paper),
+    b = luminance(ink);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) >= 4.5
+    ? ink
+    : a > 0.18
+      ? "#211d1b"
+      : "#fff9ef";
+}

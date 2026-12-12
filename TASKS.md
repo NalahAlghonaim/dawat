@@ -1,0 +1,14 @@
+# Merry Shipmas sprint
+
+| Milestone | State | Evidence |
+| --- | --- | --- |
+| M00 · Identify the private starter | Complete | docs/BASELINE.md and docs/baseline/SHA256SUMS |
+| M01 · Read current sponsor briefs | Complete | docs/TRACKS.md |
+| M02 · Build the local host journey | Verified locally | Six templates, live AI, three formats, audio import and guest interactions. Editable palette, finish and nine-track picker. See STATUS.md and evidence/local-v3. |
+| Sponsor verification | Partial | Open Build, Nebius and Shelled selected. Shelled controller and private screenshot saved. Nebius catalog verified; one generation returned 402. |
+| M03 · Public release | Source repository authorized | NalahAlghonaim/dawat is public. Vercel deployment is pending. |
+| M04 · Feedback and iteration | Pending | Requires a public version and genuine testers |
+| M05 · Outside-user testing | Pending | No outside-use claim |
+| M06 · Submission | Pending | No entry or receipt |
+
+Codex is the writer for M02. The current interactive studio is the sprint deliverable. Accounts, private cloud drafts and hosted RSVPs are now prepared for Supabase setup. A designer marketplace remains outside this sprint.
