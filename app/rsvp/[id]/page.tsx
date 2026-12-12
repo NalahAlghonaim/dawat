@@ -14,14 +14,18 @@ export default function RSVP({ params }: { params: Promise<{ id: string }> }) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => {
-    const stored = sessionStorage.getItem("dawat-rsvp-" + id);
-    if (stored) {
-      try { const draft = JSON.parse(stored); setName(draft.name ?? ""); setAttending(draft.attending !== false); }
-      catch {  }
-    }
+    try {
+      const stored = sessionStorage.getItem("dawat-rsvp-" + id);
+      if (stored) {
+        const draft = JSON.parse(stored);
+        setName(typeof draft.name === "string" ? draft.name : "");
+        setAttending(draft.attending !== false);
+      }
+    } catch {}
   }, [id]);
   function remember() {
-    sessionStorage.setItem("dawat-rsvp-" + id, JSON.stringify({ name, attending }));
+    try { sessionStorage.setItem("dawat-rsvp-" + id, JSON.stringify({ name, attending })); }
+    catch {}
   }
   useEffect(() => {
     let alive = true;
@@ -32,7 +36,7 @@ export default function RSVP({ params }: { params: Promise<{ id: string }> }) {
       if (event.error) throw event.error;
       const { data: { user } } = await client!.auth.getUser();
       if (!alive) return;
-      setTitle(event.data.title);
+      setTitle(event.data.title); setError("");
       setSignedIn(!!user && !user.is_anonymous);
       if (user) {
         const result = await client!.from("rsvps").select("name,attending").eq("invitation_id", id).eq("user_id", user.id).maybeSingle();

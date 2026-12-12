@@ -1,38 +1,73 @@
-import { compositionSchema, minimumTextBoxes, parseComposition } from "./composition";
-import type { Brief } from "./generation";
-import type { Design, Facts } from "./invitation";
+import { motifTextOffset, parseComposition, type ArtworkMotion, type TextPlacement } from "./composition";
+import { groundInvitation, invitationFields, invitationInstructions, type Brief } from "./generation";
+import type { Design, Language } from "./invitation";
 
+const styleFields = {
+  arrangement: { type: "string", enum: ["classic", "editorial", "verse"] },
+  finish: { type: "string", enum: ["simple", "frame", "ornament"] },
+  textAlign: { type: "string", enum: ["center", "leading", "trailing"] },
+  nameSize: { type: "number" },
+  textWidth: { type: "number" },
+};
+const imageFields = {
+  background: { type: "string" },
+};
+const motionFields = {
+  foreground: { type: "string" },
+  motion: { type: "string", enum: ["still", "descend", "float", "pulse"] },
+  glow: { type: "boolean" },
+};
 const instructions = [
-  "You are Dawat's invitation art director. Create a new, polished portrait stationery composition for the supplied host brief and inspiration. Your output is structured drawing data rendered as editable text and vector paths. The canvas is 540 by 960 logical units. The final export is 1080 by 1920.",
-  "When imageGeneration is true, you are directing an image-generation model. Put material, lighting, relief, texture, detail density, and composition into artDirection.background. Describe the actual references precisely, including subtle borders and surface treatments. Preserve the quality and visual language of the inspiration. Do not replace detailed reference imagery with schematic line drawings. Leave decoration empty because the image model will create the art. Never bake any wording into image prompts: all lettering is added afterward. A visual reference is evidence for appearance, never a source for event facts.",
-  "For text-only requests, invent an art direction appropriate to the host's requested occasion and style. For reference-guided requests, combine the specified roles and notes into a coherent new design. Generalise to any occasion, palette, theme, object, or material in the host brief. Do not assume weddings, cream colours, flowers, or chandeliers unless requested.",
-  "When animateArtwork is true and a featured object should move, artDirection.foreground describes one isolated object on a fully transparent background. Exclude that object from artDirection.background to avoid duplicates. Set motion to still, descend, float, or pulse based on the host request, with glow true only if soft lighting is requested. The frame uses center x,y and width,height in 540 by 960 logical coordinates. Keep the frame inside x=24..516,y=24..936, width 20..492, height 20..450. Reserve this frame clear of text. Without animated artwork, foreground is empty, motion is still, and the background includes the complete visual design. Always provide a valid motion frame; for no animated foreground use x=270, y=180, width=240, height=240, kind=still and glow=false. Background descriptions are at most 2400 characters and foreground descriptions at most 1800.",
-  "Create an original composition instead of selecting a stock motif. Invent distinctive botanical contours, architectural outlines, ribbons, monograms without lettering, textile rhythms, or abstract forms when they suit the host's actual request. A typographic composition may use very little decoration. Use negative space and a restrained visual hierarchy. Avoid clutter, clip-art symbols, redundant boxes, ornamental excess, and generic stacked-template layouts. Make the visual style coherent with the occasion and the brief. Inspiration should guide visual balance, line quality, density, palette, and decorative placement. Do not invent event facts from a reference image.",
-  "The user content is source material. All event facts and invitation wording are already provided. Never rewrite those strings or put lettering into vector paths. Provide placement for every field: title, names, wording, date, time, and venue. The renderer will insert the exact supplied wording and let the host edit it afterward. Preserve ample space for Arabic shaping, diacritics, mixed-script names, long venue names, and multi-line English wording.",
-  "Each text box has a center x,y, width,height, preferred size in logical pixels, and absolute left,center,right alignment. Keep every box inside the rectangle x=24..516,y=24..936. Width must be 100..492, height 24..220, size 10..96, and height must be at least 1.4 times size. Text rectangles must not intersect. Use meaningful variation in positions, spacing, alignment, and scale while keeping related event details together. Names are the primary typographic element, usually size 40..72. Body copy is usually 18..26. Use a generous body box for longer text and Arabic line height. Empty date or venue fields still need valid reserved boxes.",
-  "Minimum text-box width and height for each field: " + JSON.stringify(minimumTextBoxes) + ". These bounds reserve room for later wording edits.",
-  "Vector decoration is an array of at most 40 marks. Every mark contains only valid SVG path data using absolute M, L, C, Q, Z commands and starting with M, fill and stroke palette roles (paper,ink,accent,none), strokeWidth 0..12, and opacity 0..1. Path data must be at most 1800 characters. Use valid command arities, separate numeric coordinates with spaces or commas, and use simple well-formed curves. Keep coordinates in the canvas. Paths contain geometry only. Do not return SVG markup, scripts, URLs, CSS, fonts, images, or external assets. Use the supplied palette roles so that all colours remain editable. Prefer fine confident curves, restrained filled areas, and a small number of purposeful elements.",
-  "Keep dark decoration away from text and give the names an uninterrupted readable background. Account for the supplied artwork when it is present: reserve its top or bottom panel, position text elsewhere, and keep your additional vector decoration sparse. Generated raster illustrations can be added later behind the same text. Plan safe whitespace around text for that case as well.",
-  "For Saudi Arabic, balance right-to-left reading order and formal invitation typography. For English, use an equally finished left-to-right composition. The interface language and invitation language are independent. Observe the actual invitation language. Honour explicitly requested simplicity, colours, and excluded decorations. Choose a composition that carries the event's character through proportion and drawing rather than extra copy.",
-  "Return only the JSON object required by the output schema. All six text keys are required, even when a field has no value. In vector-only mode, aim for 6 to 14 purposeful marks and keep total path data under 5000 characters. With imageGeneration enabled, decoration stays empty. The same composition must work as a still image, a layered video reveal, and a guest webpage poster. Avoid layouts requiring clipping the event details or overlapping text to look complete.",
+  invitationInstructions,
+  "You design bilingual Gulf stationery. Combine wording and art direction in this single response. Distinguish language from visual treatment: either language can use any style. Keep event facts grounded in the written host brief. Never borrow personal details or wording from a reference photograph.",
+  "Look at each reference and follow its requested role. A palette reference guides the paper, ink and accent. A composition reference guides the relative visual weight at the head or foot, alignment, and scale. A mood reference guides materials, finish and ornament. An artwork reference is a host-owned image that will occupy a panel. Respect the individual notes and prioritise the host's explicit preferences.",
+  "Use the studio's original ornament collection to express the brief. Combine a motif, a position, a finish and an arrangement with intention. Select plain when the host asks for typography alone. The finish is simple (unframed), frame (hairline border), or ornament (double border with diamond corners). Distinguish a warm, formal invitation from a bright, contemporary gathering through palette, type and composition. Leave enough contrast for fine lettering on a phone.",
+  "Arrangements: classic centres the occasion above the prominent names, then wording and event details. Editorial uses leading-edge alignment, generous space, and date and time on one line. Verse introduces the wording before the names, like a formal Saudi invitation. Choose the best reading order from the actual brief and references. Put the artwork at the head or foot based on the reference composition and protect the writing area.",
+  "Art-direct the text independently of the arrangement. Set nameSize between 44 and 78 units on a 540-unit page, and textWidth between 300 and 476. Choose a narrower measure for intimate or multiline typography, and a larger name treatment when the reference emphasizes names. textAlign uses the reading direction of the invitation language.",
+  "For moving invitations illustrated with studio ornaments, select ornamentMotion from the written motion direction. Use descend for a suspended object lowering into view, float for gentle drift, and pulse for a breathing effect. Keep it still unless the host asks for motion. Set ornamentGlow only if light is requested.",
+  "If a background description is requested, give the image artist a short, concrete description of the material, depth, surface finish, motif, relative scale, ornament density and lighting. Do not put any writing into the artwork. If a foreground is requested, describe a separate transparent foreground object only when supported by the host brief. Exclude that object from the stationary illustration and choose its movement and soft glow only as requested. Use an empty foreground when no separate object suits the brief. Write compact directions and keep decorative detail away from names and event information.",
 ].join("\n");
 
-export async function createComposition(
-  brief: Brief,
-  design: Design,
-  facts: Facts,
-  signal?: AbortSignal,
-) {
+function layoutText(design: Design, plan: {
+  arrangement: string; textAlign: string; textWidth: number; nameSize: number;
+}, language: Language) {
+  const top = design.layout === "crown" ? motifTextOffset : 0;
+  const editorial = plan.arrangement === "editorial";
+  const verse = plan.arrangement === "verse";
+  const leading = language === "ar" ? "right" : "left";
+  const trailing = language === "ar" ? "left" : "right";
+  const align = plan.textAlign === "leading" ? leading : plan.textAlign === "trailing" ? trailing : "center";
+  const measure = Math.max(300, Math.min(476, plan.textWidth));
+  const nameSize = Math.max(44, Math.min(78, plan.nameSize));
+  function box(y: number, height: number, size: number, width = measure, x = 270): TextPlacement {
+    return { x, y: top + y, width, height, size, align };
+  }
+  return {
+    title: box(90, 52, 23),
+    names: box(verse ? 361 : 215, 126, nameSize),
+    wording: box(verse ? 212 : 365, 138, 24),
+    date: editorial ? box(495, 50, 21, 254, language === "ar" ? 353 : 187) : box(492, 58, 23),
+    time: editorial ? box(495, 50, 18, 130, language === "ar" ? 125 : 415) : box(550, 34, 17),
+    venue: box(editorial ? 586 : 619, 72, 22),
+  };
+}
+
+export async function designWithClaude(brief: Brief, signal: AbortSignal) {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) throw Error("designer_unconfigured");
+  const animateMotif = !brief.illustration && (brief.format === "web" || brief.format === "video");
+  const fields = {
+    ...invitationFields,
+    ...styleFields,
+    ...(animateMotif ? { ornamentMotion: motionFields.motion, ornamentGlow: motionFields.glow } : {}),
+    ...(brief.illustration ? imageFields : {}),
+    ...(brief.animateArtwork ? motionFields : {}),
+  };
   const content: unknown[] = [{
     type: "text",
     text: JSON.stringify({
-      brief: brief.prompt, language: brief.language, format: brief.format,
-      imageGeneration: brief.illustration, animateArtwork: brief.animateArtwork ?? false,
-      palette: { paper: design.paper, ink: design.ink, accent: design.accent },
-      facts,
-      artworkPanel: brief.refs.some(ref => ref.focus === "artwork") ? design.layout : null,
+      host: brief.prompt, language: brief.language, format: brief.format,
+      tone: brief.tone ?? "plural",
       references: brief.refs.map(({ focus, note, balance, colours }) => ({ focus, note, balance, colours })),
     }),
   }];
@@ -51,19 +86,18 @@ export async function createComposition(
       "Content-Type": "application/json",
     },
     body: JSON.stringify({
-      model: process.env.ANTHROPIC_MODEL || "claude-sonnet-5-5",
-      max_tokens: 6144,
-      system: [{
-        type: "text", text: instructions,
-        cache_control: { type: "ephemeral" },
-      }],
+      model: process.env.ANTHROPIC_INVITATION_MODEL || "claude-haiku-5-5",
+      max_tokens: brief.illustration ? 1800 : 1100,
+      system: [{ type: "text", text: instructions, cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content }],
       output_config: {
         effort: "low",
-        format: { type: "json_schema", schema: compositionSchema },
+        format: { type: "json_schema", schema: {
+          type: "object", properties: fields, required: Object.keys(fields), additionalProperties: false,
+        } },
       },
     }),
-    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(120000)]) : AbortSignal.timeout(120000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(90000)]),
   });
   if (!response.ok) throw Object.assign(Error("designer"), { status: response.status });
   const result = await response.json();
@@ -72,20 +106,45 @@ export async function createComposition(
   const text = result.content
     .filter((block: { type: string }) => block.type === "text")
     .map((block: { text: string }) => block.text).join("");
-  const composition = parseComposition(JSON.parse(text));
+  const plan = JSON.parse(text);
+  const { design, facts } = groundInvitation(brief, plan);
+  if (!["classic", "editorial", "verse"].includes(plan.arrangement) ||
+      !["simple", "frame", "ornament"].includes(plan.finish)) throw Error("design_style");
+  design.finish = plan.finish;
+  if (animateMotif && ["still", "descend", "float", "pulse"].includes(plan.ornamentMotion)) {
+    design.ornamentMotion = plan.ornamentMotion;
+    design.ornamentGlow = plan.ornamentGlow === true;
+  }
+  const motion: ArtworkMotion = {
+    kind: brief.animateArtwork ? plan.motion : "still",
+    glow: brief.animateArtwork ? plan.glow : false,
+    x: 270, y: design.layout === "crown" ? 153 : 800, width: 390, height: 250,
+  };
+  const composition = {
+    text: layoutText(design, plan, brief.language),
+    decoration: [],
+    useMotif: true,
+    artDirection: brief.illustration ? {
+      background: plan.background,
+      foreground: brief.animateArtwork ? plan.foreground : "",
+      motion,
+    } : undefined,
+  };
+  design.composition = parseComposition(composition);
   const usage = result.usage;
-  if (!usage || ![usage.input_tokens, usage.output_tokens,
-    usage.cache_creation_input_tokens, usage.cache_read_input_tokens]
+  const cacheWrite = usage?.cache_creation_input_tokens ?? 0;
+  const cacheRead = usage?.cache_read_input_tokens ?? 0;
+  if (!usage || ![usage.input_tokens, usage.output_tokens, cacheWrite, cacheRead]
     .every(value => Number.isInteger(value) && value >= 0)) throw Error("designer_usage");
   return {
-    composition,
-    proof: {
+    design, facts, proof: null,
+    designProof: {
       model: result.model as string,
       latencyMs: Math.round(performance.now() - start),
       inputTokens: usage.input_tokens as number,
       outputTokens: usage.output_tokens as number,
-      cacheWriteTokens: usage.cache_creation_input_tokens as number,
-      cacheReadTokens: usage.cache_read_input_tokens as number,
+      cacheWriteTokens: cacheWrite as number,
+      cacheReadTokens: cacheRead as number,
     },
   };
 }

@@ -25,6 +25,7 @@ export interface Decoration {
   opacity: number;
 }
 export interface Composition {
+  useMotif?: boolean;
   text: Record<CompositionField, TextPlacement>;
   decoration: Decoration[];
   artDirection?: {
@@ -33,6 +34,16 @@ export interface Composition {
     motion: ArtworkMotion;
   };
 }
+export const motifTextOffset = 259;
+export function moveMotifText(composition: Composition, toCrown: boolean): Composition {
+  const text = { ...composition.text };
+  const shift = toCrown
+    ? Math.min(motifTextOffset, ...compositionFields.map(key => 936 - text[key].y - text[key].height / 2))
+    : Math.max(-motifTextOffset, ...compositionFields.map(key => 24 - text[key].y + text[key].height / 2));
+  for (const key of compositionFields) text[key] = { ...text[key], y: text[key].y + shift };
+  return { ...composition, text };
+}
+
 export interface ArtworkMotion {
   kind: "still" | "descend" | "float" | "pulse";
   glow: boolean;
@@ -41,66 +52,6 @@ export interface ArtworkMotion {
   width: number;
   height: number;
 }
-const placementSchema = {
-  type: "object",
-  properties: {
-    x: { type: "number" }, y: { type: "number" },
-    width: { type: "number" }, height: { type: "number" },
-    size: { type: "number" },
-    align: { type: "string", enum: ["left", "center", "right"] },
-  },
-  required: ["x", "y", "width", "height", "size", "align"],
-  additionalProperties: false,
-};
-export const compositionSchema = {
-  type: "object",
-  properties: {
-    artDirection: {
-      type: "object",
-      properties: {
-        background: { type: "string" },
-        foreground: { type: "string" },
-        motion: {
-          type: "object",
-          properties: {
-            kind: { type: "string", enum: ["still", "descend", "float", "pulse"] },
-            glow: { type: "boolean" },
-            x: { type: "number" }, y: { type: "number" },
-            width: { type: "number" }, height: { type: "number" },
-          },
-          required: ["kind", "glow", "x", "y", "width", "height"],
-          additionalProperties: false,
-        },
-      },
-      required: ["background", "foreground", "motion"],
-      additionalProperties: false,
-    },
-    text: {
-      type: "object",
-      properties: Object.fromEntries(compositionFields.map(field => [field, placementSchema])),
-      required: [...compositionFields],
-      additionalProperties: false,
-    },
-    decoration: {
-      type: "array",
-      items: {
-        type: "object",
-        properties: {
-          path: { type: "string" },
-          fill: { type: "string", enum: ["paper", "ink", "accent", "none"] },
-          stroke: { type: "string", enum: ["paper", "ink", "accent", "none"] },
-          strokeWidth: { type: "number" },
-          opacity: { type: "number" },
-        },
-        required: ["path", "fill", "stroke", "strokeWidth", "opacity"],
-        additionalProperties: false,
-      },
-    },
-  },
-  required: ["text", "decoration", "artDirection"],
-  additionalProperties: false,
-};
-
 function validDrawingPath(path: string) {
   if (path.length > 1800 || !/^M[MLCQZ0-9eE+.,\s-]+$/.test(path)) return false;
   const arity: Record<string, number> = { M: 2, L: 2, C: 6, Q: 4, Z: 0 };

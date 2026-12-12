@@ -40,6 +40,9 @@ export function Preview({
   const [layers, setLayers] = useState<Layers | null>(null),
     [playing, setPlaying] = useState(false),
     [error, setError] = useState(false);
+  const [rendering, setRendering] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const [dialogError, setDialogError] = useState(false);
   const [full, setFull] = useState("");
   const [guest, setGuest] = useState("");
   const [dialogLoading, setDialogLoading] = useState(false);
@@ -57,17 +60,27 @@ export function Preview({
     setPlaying(false);
     setLayers(null);
     setError(false);
+    setRendering(false);
+    const showRendering = setTimeout(() => setRendering(true), 180);
+    const deadline = setTimeout(() => {
+      live = false;
+      setError(true);
+      setRendering(false);
+    }, 18000);
     makeLayers(inv)
-      .then((value) => {
-        if (live) setLayers(value);
-      })
-      .catch(() => {
-        if (live) setError(true);
+      .then(value => { if (live) setLayers(value); })
+      .catch(() => { if (live) setError(true); })
+      .finally(() => {
+        clearTimeout(showRendering);
+        clearTimeout(deadline);
+        if (live) setRendering(false);
       });
     return () => {
       live = false;
+      clearTimeout(showRendering);
+      clearTimeout(deadline);
     };
-  }, [inv]);
+  }, [inv, retry]);
   useEffect(() => {
     setPlaying(false);
     setPreparing(false);
@@ -89,13 +102,21 @@ export function Preview({
     const run = ++playback.current;
     setAudioError(false);
     setPreparing(true);
+    const deadline = setTimeout(() => {
+      if (run === playback.current) {
+        stop();
+        setAudioError(true);
+      }
+    }, 20000);
     try {
       if (draft.soundtrack && draft.soundtrack.kind !== "silent") {
         const ctx = new AudioContext();
         audio.current = ctx;
         await ctx.resume();
+        if (run !== playback.current) return;
         const buffer = await soundtrackBuffer(draft.soundtrack, duration);
-        if (run !== playback.current || !buffer) return;
+        if (run !== playback.current) return;
+        if (!buffer) throw Error("audio");
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.connect(ctx.destination);
@@ -109,8 +130,18 @@ export function Preview({
       if (run !== playback.current) return;
       stop();
       setAudioError(true);
+    } finally {
+      clearTimeout(deadline);
     }
   }
+  useEffect(() => {
+    if (!dialogLoading) return;
+    const deadline = setTimeout(() => {
+      setDialogLoading(false);
+      setDialogError(true);
+    }, 15000);
+    return () => clearTimeout(deadline);
+  }, [dialogLoading]);
   useEffect(() => {
     const canvas = ref.current;
     if (!layers || !canvas) return;
@@ -134,12 +165,12 @@ export function Preview({
   }, [layers, playing, duration]);
   const loadingLabel = loading ?? (preparing
     ? t("جارٍ تجهيز الصوت…", "Preparing the soundtrack…")
-    : !layers && !error ? t("جارٍ رسم المعاينة…", "Rendering your preview…") : null);
+    : rendering && !error ? t("جارٍ رسم المعاينة…", "Rendering your preview…") : null);
   const desc = [
     inv.facts.title,
     inv.facts.names,
     inv.facts.wording,
-    dateLabel(inv.facts, inv.language),
+    dateLabel(inv.facts, inv.language, inv.calendar),
     timeLabel(inv.facts.time, inv.language),
     inv.facts.venue,
   ]
@@ -177,6 +208,7 @@ export function Preview({
             aria-label={t("تكبير المعاينة", "Enlarge preview")}
             onClick={() => {
               setGuest("");
+              setDialogError(false);
               setDialogLoading(true);
               setFull(ref.current!.toDataURL());
               dialog.current?.showModal();
@@ -199,7 +231,8 @@ export function Preview({
         </div>
         {error && (
           <p role="alert">
-            {t("تعذّر تحميل المعاينة.", "Preview could not load.")}
+            {t("تعذّر تحميل المعاينة.", "Preview could not load.")}{" "}
+            <button type="button" onClick={() => setRetry(value => value + 1)}>{t("إعادة المحاولة", "Retry")}</button>
           </p>
         )}
       </div>
@@ -234,8 +267,15 @@ export function Preview({
               if (!layers) return;
               setFull("");
               setDialogLoading(true);
-              setGuest(await guestPage(inv, layers).text());
+              setDialogError(false);
               dialog.current?.showModal();
+              try {
+                const html = await guestPage(inv, layers).text();
+                if (dialog.current?.open) setGuest(html);
+              } catch {
+                setDialogLoading(false);
+                setDialogError(true);
+              }
             }}
           >
             {t("معاينة صفحة الضيف", "Preview guest page")}
@@ -263,6 +303,7 @@ export function Preview({
           setGuest("");
           setFull("");
           setDialogLoading(false);
+          setDialogError(false);
         }}
         onClick={(e) => {
           if (e.target === dialog.current) dialog.current.close();
@@ -275,7 +316,7 @@ export function Preview({
           {t("إغلاق", "Close")}
         </button>
         <div className="preview-dialog-content">
-        {full && <img src={full} alt={desc} onLoad={() => setDialogLoading(false)} onError={() => setDialogLoading(false)} />}
+        {full && <img src={full} alt={desc} onLoad={() => setDialogLoading(false)} onError={() => { setDialogLoading(false); setDialogError(true); }} />}
         {guest && (
           <iframe
             className="guest-preview"
@@ -285,6 +326,7 @@ export function Preview({
             onLoad={() => setDialogLoading(false)}
           />
         )}
+        {dialogError && <p role="alert">{t("تعذّر فتح المعاينة. أغلقيها وحاولي من جديد.", "This preview could not open. Close it and try again.")}</p>}
         {dialogLoading && <LoadingVeil label={t("جارٍ فتح المعاينة…", "Opening your preview…")} language={draft.ui} />}
         </div>
       </dialog>

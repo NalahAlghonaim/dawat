@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   initialDraft,
   templates,
@@ -9,6 +9,7 @@ import {
   type Draft,
   type Format,
   type Language,
+  type GuestTone,
   type Invitation,
 } from "../lib/invitation";
 import { loadDraft, saveDraft } from "../lib/drafts";
@@ -27,13 +28,16 @@ type Tab = "brief" | "templates" | "text";
 export default function Home() {
   const [draft, setDraft] = useState(initialDraft),
     [tab, setTab] = useState<Tab>("brief"),
-    [ready, setReady] = useState(false);
+    [ready, setReady] = useState(false),
+    [reading, setReading] = useState(false);
+  const storageReadable = useRef(false);
   const [saved, setSaved] = useState(""),
     [busy, setBusy] = useState<"design" | "export" | "audio" | null>(null),
     [message, setMessage] = useState(""),
     [percent, setPercent] = useState(0);
   const [services, setServices] = useState<Services>({
-      provider: "local",
+      provider: "unavailable",
+      nebius: false,
       localAvailable: false,
       vision: false,
       illustration: false,
@@ -41,10 +45,10 @@ export default function Home() {
     }),
     [illustration, setIllustration] = useState(false),
     [localOnly, setLocalOnly] = useState(false),
-    [originalDesign, setOriginalDesign] = useState(false),
+    [sponsor, setSponsor] = useState(false),
     [animateArtwork, setAnimateArtwork] = useState(false);
   const [result, setResult] = useState<{
-    blob: Blob;
+    shareFile: File | null;
     name: string;
     url: string;
     format: Format;
@@ -56,41 +60,46 @@ export default function Home() {
     t = (a: string, e: string) => (ar ? a : e);
   useEffect(() => {
     let alive = true;
+    const query = new URLSearchParams(location.search);
+    const chosen = query.get("lang");
+    const ui = chosen === "en" || chosen === "ar" ? chosen : null;
+    const initial = initialDraft();
+    if (ui) {
+      initial.ui = ui;
+      initial.invitation.language = ui;
+      initial.invitation.facts = templateSample(initial.template, ui);
+      setDraft(initial);
+    }
+    setSponsor(query.get("engine") === "nebius");
+    const showOpening = setTimeout(() => setReading(true), 200);
     loadDraft()
-      .then((d) => {
+      .then(d => {
         if (!alive) return;
-        const chosen = new URLSearchParams(location.search).get("lang");
-        const ui = chosen === "en" || chosen === "ar" ? chosen : null;
+        storageReadable.current = true;
         if (d) setDraft({ ...d, ...(ui ? { ui } : {}) });
-        else if (ui) {
-          const initial = initialDraft();
-          setDraft({
-            ...initial,
-            ui,
-            invitation: {
-              ...initial.invitation,
-              language: ui,
-              facts: templateSample(initial.template, ui),
-            },
-          });
-        }
       })
-      .catch(() => {})
+      .catch(() => {
+        if (alive) setSaved("error");
+      })
       .finally(() => {
-        if (alive) setReady(true);
+        clearTimeout(showOpening);
+        if (alive) {
+          setReading(false);
+          setReady(true);
+        }
       });
-    fetch("/api/design")
-      .then((r) => r.json())
-      .then((x) => {
+    fetch("/api/design", { signal: AbortSignal.timeout(10000) })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(x => {
         if (alive) {
           setServices(x);
-          setOriginalDesign(Boolean(x.designer));
-          setIllustration(Boolean(x.illustration));
+          setLocalOnly(x.provider === "local" && query.get("engine") !== "nebius");
         }
       })
       .catch(() => {});
     return () => {
       alive = false;
+      clearTimeout(showOpening);
     };
   }, []);
   useEffect(() => {
@@ -98,17 +107,20 @@ export default function Home() {
     document.documentElement.dir = ar ? "rtl" : "ltr";
   }, [ar]);
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || !storageReadable.current) return;
     let active = true;
-    setSaved("saving");
+    const showSaving = setTimeout(() => setSaved("saving"), 280);
     saveDraft(draft)
       .then(() => {
+        clearTimeout(showSaving);
         if (active) setSaved("saved");
       })
       .catch(() => {
+        clearTimeout(showSaving);
         if (active) setSaved("error");
       });
     return () => {
+      clearTimeout(showSaving);
       active = false;
     };
   }, [ready, draft]);
@@ -124,6 +136,17 @@ export default function Home() {
     setResult(null);
     setConfirmReplace(false);
   }
+  const templateWording = draft.template !== null && draft.invitation.facts.wording ===
+    templateSample(draft.template, draft.invitation.language, draft.tone).wording;
+  function changeTone(tone: GuestTone) {
+    const invitation = draft.invitation;
+    update({
+      tone,
+      ...(templateWording ? { invitation: {
+        ...invitation, facts: { ...invitation.facts, wording: templateSample(draft.template, invitation.language, tone).wording },
+      } } : {}),
+    });
+  }
   function change(invitation: Invitation) {
     update({ invitation, sample: false });
   }
@@ -133,7 +156,7 @@ export default function Home() {
         ...draft.invitation,
         language,
         facts: draft.sample
-          ? templateSample(draft.template, language)
+          ? templateSample(draft.template, language, draft.tone)
           : draft.invitation.facts,
       },
     });
@@ -148,16 +171,21 @@ export default function Home() {
         ...draft.invitation,
         design: { ...template.design },
         facts: draft.sample
-          ? templateSample(key, draft.invitation.language)
+          ? templateSample(key, draft.invitation.language, draft.tone)
           : draft.invitation.facts,
         artwork: null,
+        foreground: undefined,
+        artworkMode: undefined,
       },
     });
     setTab("text");
   }
-  function navigate(value: Tab) {
+  function navigate(value: Tab, revealControls = false) {
     if (busy) return;
     setTab(value);
+    if (revealControls && matchMedia("(max-width: 820px)").matches) {
+      document.querySelector(".controls")?.scrollIntoView({ block: "start" });
+    }
     setMessage("");
     setConfirmReplace(false);
   }
@@ -168,21 +196,30 @@ export default function Home() {
     }
     setConfirmReplace(false);
     setBusy("design");
+    if (matchMedia("(max-width: 820px)").matches) {
+      document.querySelector(".preview")?.scrollIntoView({
+        block: "start",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
+    }
     setMessage("");
     setResult(null);
     try {
       const response = await fetch("/api/design", {
         method: "POST",
+        signal: AbortSignal.timeout(295000),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           prompt: draft.brief,
           language: draft.invitation.language,
           format: draft.format,
           refs: await Promise.all(draft.references.map(modelReference)),
+          tone: draft.tone ?? "plural",
           localOnly,
+          ...(sponsor ? { sponsor: true } : {}),
           illustration: !localOnly && illustration,
-          originalDesign: !localOnly && originalDesign,
-          animateArtwork: !localOnly && illustration && originalDesign && animateArtwork && draft.format !== "image",
+          originalDesign: !sponsor && !localOnly && services.designer,
+          animateArtwork: !sponsor && !localOnly && illustration && services.provider === "claude" && animateArtwork && draft.format !== "image",
         }),
       });
       const data = await response.json();
@@ -193,7 +230,7 @@ export default function Home() {
         data.invitation.artworkMode = "panel";
       }
       update({
-        invitation: data.invitation,
+        invitation: { ...data.invitation, calendar: draft.invitation.calendar },
         proof: data.proof,
         designProof: data.designProof ?? null,
         template: null,
@@ -203,16 +240,11 @@ export default function Home() {
       setMessage(
         data.motionWarning
           ? t("جهز التصميم، لكن تعذّر توليد العنصر المتحرك. الخلفية ثابتة.", "The design is ready, but its animated foreground could not be generated. The background is static.")
-          : data.warning === "design" || data.warning === "design_art"
-          ? t(
-              "جهز النص، لكن تعذّر توليد التصميم الأصلي عبر Claude. المسودة تستخدم تكوينًا جاهزًا.",
-              "The wording is ready, but Claude could not generate an original design. This draft uses a preset layout.",
-            ) + (data.designStatus ? " (Claude HTTP " + data.designStatus + ")" : "")
           : data.warning
           ? t(
               "جهز النص والتصميم. تعذّر إنشاء الرسم الإضافي.",
               "Your layout and text are ready, but the detailed artwork request failed.",
-            ) + (data.artStatus ? " (Image API HTTP " + data.artStatus + ")" : "")
+            )
           : t(
               "مسودتك جاهزة. راجعي الأسماء والتفاصيل قبل التحميل.",
               "Your draft is ready. Review the names and details before downloading.",
@@ -221,9 +253,9 @@ export default function Home() {
     } catch (e) {
       const key = e instanceof Error ? e.message : "";
       if (key === "billing") {
-        setMessage(services.localAvailable
-          ? t("رصيد Nebius غير كافٍ. اختاري النموذج المحلي أعلاه لتصميم الدعوة على جهازك.", "Nebius requires billing credit. Select the on-device model above to generate locally.")
-          : t("يتطلب Nebius رصيدًا. يمكنك اختيار قالب وتعديله الآن.", "Nebius requires billing credit. You can choose and edit a template now."));
+        setMessage(sponsor
+          ? t("يتطلب التوليد عبر Nebius رصيدًا. يمكنك اختيار قالب الآن.", "Nebius generation needs credit. You can still choose a template.")
+          : t("التوليد متوقف مؤقتًا. اختاري قالبًا وعدّلي نصه وألوانه.", "Generation is temporarily unavailable. Choose a template to edit its colours and wording."));
         return;
       }
       setMessage(
@@ -299,8 +331,9 @@ export default function Home() {
         (f.names.replace(/[^\p{L}\p{M}\p{N} -]/gu, "").trim() || "invitation") +
         "." +
         ext;
+      const file = new File([blob], name, { type: blob.type });
       setResult({
-        blob,
+        shareFile: draft.format !== "web" && navigator.canShare?.({ files: [file] }) ? file : null,
         name,
         url: URL.createObjectURL(blob),
         format: draft.format,
@@ -350,28 +383,28 @@ export default function Home() {
           <nav aria-label={t("القائمة", "Navigation")}>
             <button
               aria-current={tab !== "templates" ? "page" : undefined}
-              onClick={() => navigate("brief")}
+              onClick={() => navigate("brief", true)}
             >
               {t("الاستوديو", "Studio")}
             </button>
             <button
               aria-current={tab === "templates" ? "page" : undefined}
-              onClick={() => navigate("templates")}
+              onClick={() => navigate("templates", true)}
             >
               {t("القوالب", "Templates")}
             </button>
-            <a href={"/account?lang=" + draft.ui}>{t("حسابي", "My account")}</a>
+            <a href={"/account?lang=" + draft.ui}>{t("دعواتي", "My invitations")}</a>
           </nav>
           <button
             className="language"
-            disabled={!!busy}
+            disabled={!!busy || !ready}
             onClick={() => {
               const ui = ar ? "en" : "ar";
               update({
                 ui,
                 ...(draft.sample ? { invitation: {
                   ...draft.invitation, language: ui,
-                  facts: templateSample(draft.template, ui),
+                  facts: templateSample(draft.template, ui, draft.tone),
                 } } : {}),
               });
             }}
@@ -381,7 +414,7 @@ export default function Home() {
           </button>
         </div>
       </header>
-      <main>
+      <main className="studio-main">
         <div className="intro">
           <div>
             <h1>{t("استوديو الدعوات", "Invitation studio")}</h1>
@@ -392,16 +425,37 @@ export default function Home() {
               )}
             </p>
           </div>
-          <small className="save-state" aria-live="polite">
+          {saved && <small className="save-state" aria-live="polite">
             <Icon name="save" size={15} />
             {saved === "saved"
               ? t("محفوظة على جهازك", "Saved on this device")
               : saved === "error"
-                ? t("تعذّر الحفظ على الجهاز", "Device storage unavailable")
+                ? t("تعذّر الحفظ على الجهاز. حمّلي دعوتك قبل المغادرة.", "Device storage unavailable. Download your invitation before leaving.")
                 : t("جارٍ الحفظ…", "Saving…")}
-          </small>
+          </small>}
         </div>
         <div className="workbench">
+          <Preview
+            loading={reading ? t("جارٍ فتح مسودتك…", "Opening your draft…")
+              : loadingReferences ? t("جارٍ قراءة صور الإلهام…", "Reading your inspiration images…")
+              : busy === "design" ? t("جارٍ تصميم دعوتك…", "Designing your invitation…")
+              : busy === "export" ? t("جارٍ تجهيز الملف…", "Preparing your invitation file…")
+              : busy === "audio" ? t("جارٍ قراءة الصوت…", "Reading your soundtrack…") : null}
+            progress={busy === "export" && draft.format === "video" ? percent : undefined}
+            libraryOpen={libraryOpen}
+            draft={draft}
+            title={title}
+            onReview={() => navigate("text", true)}
+            onPalette={() => {
+              if (busy) return;
+              navigate("text");
+              requestAnimationFrame(() =>
+                document
+                  .querySelector<HTMLInputElement>(".swatch-grid input")
+                  ?.focus(),
+              );
+            }}
+          />
           <div className="controls">
             <fieldset disabled={!!busy || !ready} className="panel">
               <div
@@ -447,14 +501,14 @@ export default function Home() {
                       update={update}
                       busy={busy === "design"}
                       onLoadingChange={setLoadingReferences}
+                      onTone={changeTone}
                       generate={() => void generate()}
                       services={services}
                       localOnly={localOnly}
                       setLocalOnly={setLocalOnly}
                       illustration={illustration}
                       setIllustration={setIllustration}
-                      originalDesign={originalDesign}
-                      setOriginalDesign={setOriginalDesign}
+                      sponsor={sponsor}
                       animateArtwork={animateArtwork}
                       setAnimateArtwork={setAnimateArtwork}
                     />
@@ -484,9 +538,12 @@ export default function Home() {
                 ) : (
                   <Editor
                     ui={draft.ui}
+                    format={draft.format}
                     inv={draft.invitation}
                     onChange={change}
                     onLanguage={language}
+                    tone={draft.tone ?? "plural"}
+                    onTone={templateWording && draft.invitation.language === "ar" ? changeTone : undefined}
                   />
                 )}
               </div>
@@ -547,13 +604,16 @@ export default function Home() {
                     : t("تحميل الدعوة", "Download invitation")}
                 </button>
               </div>
+              {draft.format === "web" && ready && !busy && <a className="guest-management" href={"/account?lang=" + draft.ui}>
+                {t("رابط واتساب وردود الضيوف", "WhatsApp link and guest replies")}
+              </a>}
             </fieldset>
             {message && (
               <p className="notice" role="status">
                 {message}
               </p>
             )}
-            {draft.proof?.provider === "nebius" && (
+            {(sponsor || services.provider === "nebius") && draft.proof?.provider === "nebius" && (
               <NebiusModelBadge proof={draft.proof} language={draft.ui} />
             )}
             {draft.designProof && (
@@ -573,6 +633,16 @@ export default function Home() {
                 {result.format === "video" && (
                   <video controls src={result.url} />
                 )}
+                {result.shareFile && <button type="button" className="primary" onClick={async () => {
+                  const file = result.shareFile;
+                  if (!file) return;
+                  try {
+                    await navigator.share({ files: [file] });
+                  } catch (error) {
+                    if (!(error instanceof DOMException && error.name === "AbortError"))
+                      setMessage(t("تعذّرت المشاركة. يمكنك إرسال الملف الذي حمّلته.", "Sharing was unavailable. You can send the downloaded file."));
+                  }
+                }}>{t("مشاركة الملف", "Share file")}</button>}
                 <a href={result.url} download={result.name}>
                   {t("تنزيل الملف مرة أخرى", "Download file again")}
                 </a>
@@ -584,27 +654,7 @@ export default function Home() {
               </div>
             )}
           </div>
-          <Preview
-            loading={!ready ? t("جارٍ فتح مسودتك…", "Opening your draft…")
-              : loadingReferences ? t("جارٍ قراءة صور الإلهام…", "Reading your inspiration images…")
-              : busy === "design" ? t("جارٍ تصميم دعوتك…", "Designing your invitation…")
-              : busy === "export" ? t("جارٍ تجهيز الملف…", "Preparing your invitation file…")
-              : busy === "audio" ? t("جارٍ قراءة الصوت…", "Reading your soundtrack…") : null}
-            progress={busy === "export" && draft.format === "video" ? percent : undefined}
-            libraryOpen={libraryOpen}
-            draft={draft}
-            title={title}
-            onReview={() => navigate("text")}
-            onPalette={() => {
-              if (busy) return;
-              navigate("text");
-              requestAnimationFrame(() =>
-                document
-                  .querySelector<HTMLInputElement>(".swatch-grid input")
-                  ?.focus(),
-              );
-            }}
-          />
+
         </div>
       </main>
     </>

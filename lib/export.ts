@@ -10,6 +10,7 @@ import { guestStyle, guestScript } from "./guest-style";
 import { soundtrackBuffer } from "./sound";
 import {
   drawFrame,
+  makeLayers,
   revealSeconds,
   HEIGHT,
   poster,
@@ -146,7 +147,16 @@ function calendar(inv: Invitation) {
   ];
   return content.join("\r\n") + "\r\n";
 }
-export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string) {
+export async function hostedGuestPage(inv: Invitation, rsvpUrl: string) {
+  for (const width of [WIDTH, 810, 540]) {
+    const layers = await makeLayers(inv, width);
+    const page = guestPage(inv, layers, rsvpUrl, width === WIDTH ? 0.9 : 0.8);
+    if (page.size <= 3_000_000) return page.text();
+  }
+  throw Error("page-size");
+}
+
+export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string, quality = 0.93) {
   const f = inv.facts,
     ar = inv.language === "ar",
     t = (a: string, e: string) => (ar ? a : e),
@@ -200,7 +210,7 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string) {
   const movingArt = layers.foreground;
   const foreground = movingArt
     ? '<img class="guest-art" aria-hidden="true" alt="" src="' +
-      movingArt.surface.toDataURL("image/webp", 0.95) + '" data-motion="' + movingArt.motion.kind +
+      movingArt.surface.toDataURL("image/webp", quality) + '" data-motion="' + movingArt.motion.kind +
       '" data-glow="' + String(movingArt.motion.glow) + '">'
     : "";
   const markup = `<!doctype html>
@@ -215,9 +225,9 @@ export function guestPage(inv: Invitation, layers: Layers, rsvpUrl?: string) {
 <span class="label open-label">${t("افتحوا الدعوة", "Open invitation")}</span>
 <span class="label close-label">${t("إغلاق الظرف", "Close envelope")}</span>
 </summary><div class="spread"><div class="poster-wrap"><img class="poster" width="1080" height="1920" alt="${heading} · ${names}"
- src="${poster(layers, !movingArt).toDataURL("image/webp", 0.93)}">${foreground}</div><section class="copy">
+ src="${poster(layers, !movingArt).toDataURL("image/webp", quality)}">${foreground}</div><section class="copy">
 <p>${heading}</p>${names ? "<h1>" + names + "</h1>" : ""}<p>${escape(f.wording)}</p>
-${f.date ? "<p>" + escape(dateLabel(f, inv.language)) + "</p>" : ""}
+${f.date ? '<p class="event-date">' + escape(dateLabel(f, inv.language, inv.calendar)) + "</p>" : ""}
 ${f.time ? "<p>" + escape(timeLabel(f.time, inv.language)) + " " + t("بتوقيت الرياض", "Riyadh time") + "</p>" : ""}
 ${f.venue ? "<p>" + escape(f.venue) + "</p>" : ""}${countdown}
 <div class="actions">${ics ? link(ics, t("إضافة للتقويم", "Add to calendar"), 'download="invitation.ics"') : ""}

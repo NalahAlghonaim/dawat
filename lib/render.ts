@@ -19,20 +19,26 @@ export type Layers = {
   wording: HTMLCanvasElement;
   heading: HTMLCanvasElement;
   details: HTMLCanvasElement;
-  foreground?: { surface: HTMLCanvasElement; motion: ArtworkMotion; colour: string };
+  foreground?: { surface: HTMLCanvasElement; motion: Pick<ArtworkMotion, "kind" | "glow">; colour: string };
 };
 const images = new Map<string, Promise<HTMLImageElement>>();
 function imageFor(src: string) {
-  if (src.startsWith("data:")) return loadImage(src);
-  if (!images.has(src))
-    images.set(
-      src,
-      loadImage(src).catch((e) => {
-        images.delete(src);
-        throw e;
-      }),
-    );
-  return images.get(src)!;
+  const cached = images.get(src);
+  if (cached) {
+    images.delete(src);
+    images.set(src, cached);
+    return cached;
+  }
+  const pending = loadImage(src).catch(error => {
+    if (images.get(src) === pending) images.delete(src);
+    throw error;
+  });
+  if (images.size >= 3) {
+    const oldest = images.keys().next().value;
+    if (oldest !== undefined) images.delete(oldest);
+  }
+  images.set(src, pending);
+  return pending;
 }
 function layer(width: number) {
   const canvas = document.createElement("canvas");
@@ -173,11 +179,89 @@ function celebrationEmblem(c: Ctx, d: Design) {
   }
   c.restore();
 }
+function chandelier(c: Ctx, d: Design) {
+  c.translate(270, 792);
+  c.lineCap = "round";
+  c.lineJoin = "round";
+  c.lineWidth = 1.25;
+  c.stroke(new Path2D("M0 -180 V-95 M-8 -92 Q0 -103 8 -92 Q0 -77 -8 -92 M0 -84 V60"));
+  for (const side of [-1, 1]) {
+    c.save();
+    c.scale(side, 1);
+    for (const [reach, level] of [[46, -52], [81, -32], [114, -12]]) {
+      c.lineWidth = 1.65;
+      c.stroke(new Path2D(`M0 39 C24 52 ${reach - 24} ${level + 62} ${reach} ${level + 50} Q${reach + 13} ${level + 39} ${reach} ${level + 32} V${level + 18}`));
+      c.lineWidth = 0.95;
+      c.fillStyle = d.paper;
+      c.fillRect(reach - 2.4, level, 4.8, 18);
+      c.strokeRect(reach - 2.4, level, 4.8, 18);
+      c.stroke(new Path2D(`M${reach - 8} ${level + 18} Q${reach} ${level + 25} ${reach + 8} ${level + 18} Z`));
+      c.beginPath();
+      c.ellipse(reach, level - 5, 2.2, 4.2, 0.18, 0, 2 * Math.PI);
+      c.fillStyle = d.accent;
+      c.fill();
+      const strandY = level + 54;
+      c.stroke(new Path2D(`M0 0 Q${reach / 2} ${strandY + 26} ${reach} ${level + 32} M${reach - 10} ${strandY - 1} v13`));
+      diamond(c, reach - 10, strandY + 17, 3.1);
+    }
+    c.restore();
+  }
+  for (const [y, radius] of [[-68, 4], [-39, 6], [5, 3], [42, 8], [57, 4]]) {
+    c.fillStyle = d.paper;
+    c.beginPath();
+    c.ellipse(0, y, radius * 1.4, radius, 0, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+  }
+  diamond(c, 0, 70, 6);
+}
+function jasmine(c: Ctx, d: Design) {
+  c.translate(270, 795);
+  c.lineCap = "round";
+  c.lineWidth = 1.5;
+  c.stroke(new Path2D("M-155 50 Q-88 62 -16 7 T146 -29 M-76 39 Q-85 6 -103 -6 M-20 10 Q-21 -22 -37 -43 M53 -24 Q86 -5 106 8"));
+  for (const [x, y, angle] of [[-121, 48, -0.66], [-69, 36, 0.46], [-42, 23, -1.2], [8, -6, 0.58], [49, -24, -0.97], [115, -31, -0.8]]) {
+    c.save();
+    c.translate(x, y);
+    c.rotate(angle);
+    c.fillStyle = d.paper;
+    const leaf = new Path2D("M0 0 Q10 -12 28 -6 Q18 6 0 0Z");
+    c.fill(leaf);
+    c.stroke(leaf);
+    c.lineWidth = 0.65;
+    c.stroke(new Path2D("M0 0 Q11 -4 23 -5"));
+    c.restore();
+  }
+  for (const [x, y, radius, turn] of [[-104, -7, 18, 0.3], [-36, -45, 26, -0.5], [107, 9, 21, 0.12], [145, -30, 12, -0.2]]) {
+    c.save();
+    c.translate(x, y);
+    c.scale(radius, radius);
+    c.rotate(turn);
+    c.lineWidth = 0.055;
+    const petal = new Path2D("M0 0 C-0.33 -0.2 -0.5 -0.93 -0.06 -1.1 C0.39 -1.01 0.37 -0.38 0 0Z");
+    c.fillStyle = d.paper;
+    for (let index = 0; index < 5; index++) {
+      c.rotate(2 * Math.PI / 5);
+      c.fill(petal);
+      c.stroke(petal);
+      c.stroke(new Path2D("M0 -0.16 Q-0.07 -0.36 -0.04 -0.57"));
+    }
+    c.beginPath();
+    c.arc(0, 0, 0.12, 0, Math.PI * 2);
+    c.fillStyle = d.accent;
+    c.fill();
+    c.restore();
+  }
+}
 export function ornaments(c: Ctx, d: Design) {
   c.save();
   c.strokeStyle = d.accent;
   c.fillStyle = d.accent;
-  if (d.motif === "ribbon" || d.motif === "scholar") {
+  if (d.motif === "chandelier") {
+    chandelier(c, d);
+  } else if (d.motif === "jasmine") {
+    jasmine(c, d);
+  } else if (d.motif === "ribbon" || d.motif === "scholar") {
     celebrationEmblem(c, d);
   } else if (d.motif === "weave") {
     for (let x = 114; x <= 426; x += 39) {
@@ -327,16 +411,28 @@ export async function makeLayers(
   inv: Invitation,
   width = WIDTH,
 ): Promise<Layers> {
-  await Promise.all([
-    document.fonts.load("24px Amiri"),
-    document.fonts.load("18px PlexArabic"),
-  ]);
   const { design: d, facts: f, language: l } = inv;
+  const serif = l === "ar" ? "Amiri, serif" : "Georgia, serif";
+  const sans = "PlexArabic, Arial, sans-serif";
+  const displayFamily = {
+    classic: serif,
+    modern: sans,
+    kufi: "ReemKufi, PlexArabic, sans-serif",
+    ruqaa: "ArefRuqaa, Amiri, serif",
+  }[d.font] ?? serif;
+  const fonts = ["18px PlexArabic"];
+  if (l === "ar") fonts.push("24px Amiri");
+  if (d.font === "kufi") fonts.push("36px ReemKufi");
+  if (d.font === "ruqaa") fonts.push("36px ArefRuqaa");
+  await Promise.all(fonts.map(font => document.fonts.load(font)));
   const art = layer(width),
     heading = layer(width),
     names = layer(width),
     wording = layer(width),
     details = layer(width);
+  const animateMotif = !inv.artwork && (!d.composition || d.composition.useMotif) &&
+    d.motif !== "plain" && ((d.ornamentMotion && d.ornamentMotion !== "still") || d.ornamentGlow);
+  const motifLayer = animateMotif ? layer(width) : null;
   const c = art.ctx;
   if (inv.artwork) {
     const img = await imageFor(inv.artwork);
@@ -360,7 +456,7 @@ export async function makeLayers(
         c.globalAlpha = 1;
       }
     }
-  } else if (d.composition) {
+  } else if (d.composition && !d.composition.useMotif) {
     for (const mark of d.composition.decoration) {
       c.save();
       c.globalAlpha = mark.opacity;
@@ -379,6 +475,7 @@ export async function makeLayers(
       c.restore();
     }
   } else {
+    const c = motifLayer?.ctx ?? art.ctx;
     c.save();
     const crown = d.layout === "crown";
     if (d.motif === "garden") {
@@ -395,7 +492,7 @@ export async function makeLayers(
       c.fillStyle = d.accent;
       c.fillRect(0, 0, W, H);
     } else {
-      if (crown && (d.motif === "scholar" || d.motif === "ribbon")) {
+      if (crown && (d.motif === "scholar" || d.motif === "ribbon" || d.motif === "chandelier")) {
         c.translate(0, -610);
       } else if (crown) {
         c.translate(0, H);
@@ -421,22 +518,21 @@ export async function makeLayers(
     }
   }
   const offset = d.layout === "crown" ? 245 : 0;
-  const serif = l === "ar" ? "Amiri, serif" : "Georgia, serif";
-  const sans = "PlexArabic, Arial, sans-serif";
   for (const item of [heading, names, wording, details])
     item.ctx.fillStyle = d.ink;
   if (d.composition) {
     const surfaces = { title: heading, names, wording, date: details, time: details, venue: details };
-    const values = { ...f, date: dateLabel(f, l), time: timeLabel(f.time, l) };
+    const values = { ...f, date: dateLabel(f, l, inv.calendar), time: timeLabel(f.time, l) };
     for (const field of compositionFields) {
       const box = d.composition.text[field];
       textBlock(
         surfaces[field].ctx, values[field], box.y, box.height, box.size, box.width,
-        d.font === "classic" ? serif : sans, l, box.x, box.align,
+        field === "title" || field === "names" ? displayFamily : d.font === "modern" ? sans : serif,
+        l, box.x, box.align,
       );
     }
   } else {
-    textBlock(heading.ctx, f.title, 123 + offset, 75, 25, 428, serif, l);
+    textBlock(heading.ctx, f.title, 123 + offset, 75, 25, 428, displayFamily, l);
     textBlock(
       names.ctx,
       f.names,
@@ -444,12 +540,12 @@ export async function makeLayers(
       149,
       66,
       447,
-      d.font === "classic" ? serif : sans,
+      displayFamily,
       l,
     );
     textBlock(wording.ctx, f.wording, 393 + offset, 116, 24, 411, serif, l);
     rule(details.ctx, 478 + offset, d);
-    textBlock(details.ctx, dateLabel(f, l), 534 + offset, 56, 23, 435, serif, l);
+    textBlock(details.ctx, dateLabel(f, l, inv.calendar), 534 + offset, 56, 23, 435, serif, l);
     textBlock(
       details.ctx,
       timeLabel(f.time, l),
@@ -463,6 +559,13 @@ export async function makeLayers(
     textBlock(details.ctx, f.venue, 633 + offset, 58, 22, 428, serif, l);
   }
   let foreground: Layers["foreground"];
+  if (motifLayer) {
+    foreground = {
+      surface: motifLayer.canvas,
+      motion: { kind: d.ornamentMotion ?? "still", glow: Boolean(d.ornamentGlow) },
+      colour: d.accent,
+    };
+  }
   const motion = d.composition?.artDirection?.motion;
   if (inv.foreground && motion) {
     const source = await imageFor(inv.foreground);

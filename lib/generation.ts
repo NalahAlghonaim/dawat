@@ -10,6 +10,7 @@ import {
   type Language,
   type Layout,
   type Proof,
+  type GuestTone,
 } from "./invitation";
 export interface InputRef {
   colours: string[];
@@ -26,6 +27,8 @@ export interface Brief {
   illustration: boolean;
   localOnly?: boolean;
   originalDesign?: boolean;
+  tone?: GuestTone;
+  sponsor?: boolean;
   animateArtwork?: boolean;
 }
 const hex = /^#[0-9a-f]{6}$/i;
@@ -41,7 +44,10 @@ export function parseBrief(value: unknown): Brief | null {
     (v.localOnly !== undefined && typeof v.localOnly !== "boolean") ||
     (v.originalDesign !== undefined && typeof v.originalDesign !== "boolean") ||
     (v.animateArtwork !== undefined && typeof v.animateArtwork !== "boolean") ||
-    (v.animateArtwork && (!v.originalDesign || !v.illustration)) ||
+    (v.tone !== undefined && !["feminine", "masculine", "plural"].includes(v.tone)) ||
+    (v.sponsor !== undefined && typeof v.sponsor !== "boolean") ||
+    (v.sponsor && v.localOnly) ||
+    (v.animateArtwork && (!v.illustration || v.format === "image")) ||
     (v.localOnly && v.originalDesign) ||
     (v.localOnly && v.illustration) ||
     !Array.isArray(v.refs) ||
@@ -69,7 +75,7 @@ export function parseBrief(value: unknown): Brief | null {
   }
   return { ...v, prompt: v.prompt.trim() };
 }
-const fields = {
+export const invitationFields = {
   title: { type: "string" },
   names: { type: "string" },
   wording: { type: "string" },
@@ -78,24 +84,60 @@ const fields = {
   time: { type: "string" },
   motif: { type: "string", enum: motifs },
   layout: { type: "string", enum: ["ground", "crown"] },
-  font: { type: "string", enum: ["classic", "modern"] },
+  font: { type: "string", enum: ["classic", "modern", "kufi", "ruqaa"] },
   paper: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
   ink: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
   accent: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
 };
 const schema = {
   type: "object",
-  properties: fields,
-  required: Object.keys(fields),
+  properties: invitationFields,
+  required: Object.keys(invitationFields),
   additionalProperties: false,
 };
-const instructions = [
+export const invitationInstructions = [
   "Design one editable invitation for a Saudi host. The host prompt and visual references are source material.",
   "Return one JSON object. title is a short occasion heading. wording is one finished invitation sentence in the requested language; use natural Saudi celebration wording in Arabic. Do not add any names, venues, dates or times in wording or title.",
+  "In Arabic the tone specifies the guest being addressed. Feminine addresses one woman (ندعوكِ، حضوركِ), masculine one man (ندعوكَ، حضوركَ), plural a group (ندعوكم، حضوركم). In English use natural, inclusive you. Never infer a person’s gender from a name.",
   "For names and venue copy exact substrings from the host prompt only. If missing use an empty string. For date copy an exact YYYY-MM-DD and time an exact HH:MM only when present. Never extract facts from references.",
-  "Art direct the card: motif garden (Najdi engraving), petals (botanical), arch (geometric), weave (textile), ribbon (engagement bow and rings), scholar (graduation cap and olive branches), or plain (typographic). Use the requested palette, composition, and font. For motifs the host excludes, choose another. paper, ink and accent must each be a six-digit hex colour prefixed with #. ink must contrast with paper.",
-  "Use the first designated palette and composition references as constraints. layout puts art at ground (foot) or crown (head). font is classic or modern.",
+  "Art direct the card: motif garden (Najdi engraving), petals (botanical), arch (geometric), weave (textile), ribbon (engagement bow and rings), scholar (graduation cap and olive branches), jasmine (botanical jasmine spray), chandelier (tiered chandelier with crystal drops), or plain (typographic). Use the requested palette, composition, and font. For motifs the host excludes, choose another. paper, ink and accent must each be a six-digit hex colour prefixed with #. ink must contrast with paper.",
+  "Use the first designated palette and composition references as constraints. layout puts art at ground (foot) or crown (head). font selects classic, modern, kufi (geometric display lettering) or ruqaa (calligraphic display lettering).",
 ].join("\n");
+export function groundInvitation(brief: Brief, obj: Record<string, string>) {
+  if (
+    !obj ||
+    !Object.keys(invitationFields).every((k) => typeof obj[k] === "string") ||
+    ![obj.paper, obj.ink, obj.accent].every((s) => hex.test(s))
+  )
+    throw Error("schema");
+  const motif = motifs.find(value => value === obj.motif);
+  if (!motif || (obj.layout !== "ground" && obj.layout !== "crown") ||
+      (obj.font !== "modern" && obj.font !== "classic" && obj.font !== "kufi" && obj.font !== "ruqaa")) throw Error("schema");
+  const numericBrief = brief.prompt.replace(/[٠-٩۰-۹]/g, (char) =>
+    String(char.charCodeAt(0) - (char <= "٩" ? 0x660 : 0x6f0)),
+  );
+  const date = numericBrief.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ?? "";
+  const time = numericBrief.match(/\b([01]\d|2[0-3]):[0-5]\d\b/)?.[0] ?? "";
+  const facts: Facts = {
+    ...groundedCopy(brief.prompt, brief.language, obj, brief.tone),
+    date: validDate(date) ? date : "",
+    time,
+    rsvp: "",
+  };
+  const swatches = brief.refs.find((r) => r.focus === "palette")?.colours;
+  const requested = namedPalette(brief.prompt);
+  const paper = swatches?.[0] ?? requested[0] ?? obj.paper;
+  const design: Design = {
+    motif,
+    layout:
+      brief.refs.find((r) => r.focus === "composition")?.balance ?? obj.layout,
+    font: obj.font,
+    paper,
+    ink: readableInk(paper, obj.ink),
+    accent: swatches?.[1] ?? requested[1] ?? obj.accent,
+  };
+  return { facts, design };
+}
 export async function designInvitation(brief: Brief, signal?: AbortSignal) {
   const remote = Boolean(
     !brief.localOnly && process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL_ID,
@@ -110,9 +152,10 @@ export async function designInvitation(brief: Brief, signal?: AbortSignal) {
   const text = JSON.stringify({
     language: brief.language === "ar" ? "Saudi Arabic" : "English",
     host: brief.prompt,
+    tone: brief.tone ?? "plural",
     format: brief.format ?? "image",
     references: refNotes,
-    fields: Object.keys(fields),
+    fields: Object.keys(invitationFields),
   });
   const content: string | OpenAI.ChatCompletionContentPart[] =
     remote && process.env.NEBIUS_VISION === "1" && brief.refs.length
@@ -146,7 +189,7 @@ export async function designInvitation(brief: Brief, signal?: AbortSignal) {
   const result = await client.chat.completions.create({
     model,
     messages: [
-      { role: "system", content: instructions },
+      { role: "system", content: invitationInstructions },
       { role: "user", content },
     ],
     temperature: remote ? 0.35 : 0,
@@ -158,38 +201,7 @@ export async function designInvitation(brief: Brief, signal?: AbortSignal) {
   }, { signal });
   const latencyMs = Math.max(1, Math.round(performance.now() - start));
   const obj = JSON.parse(result.choices?.[0]?.message?.content ?? "null");
-  if (
-    !obj ||
-    !Object.keys(fields).every((k) => typeof obj[k] === "string") ||
-    !motifs.includes(obj.motif) ||
-    !["ground", "crown"].includes(obj.layout) ||
-    !["classic", "modern"].includes(obj.font) ||
-    ![obj.paper, obj.ink, obj.accent].every((s) => hex.test(s))
-  )
-    throw Error("schema");
-  const numericBrief = brief.prompt.replace(/[٠-٩۰-۹]/g, (char) =>
-    String(char.charCodeAt(0) - (char <= "٩" ? 0x660 : 0x6f0)),
-  );
-  const date = numericBrief.match(/\b\d{4}-\d{2}-\d{2}\b/)?.[0] ?? "";
-  const time = numericBrief.match(/\b([01]\d|2[0-3]):[0-5]\d\b/)?.[0] ?? "";
-  const facts: Facts = {
-    ...groundedCopy(brief.prompt, brief.language, obj),
-    date: validDate(date) ? date : "",
-    time,
-    rsvp: "",
-  };
-  const swatches = brief.refs.find((r) => r.focus === "palette")?.colours;
-  const requested = namedPalette(brief.prompt);
-  const paper = swatches?.[0] ?? requested[0] ?? obj.paper;
-  const design: Design = {
-    motif: obj.motif,
-    layout:
-      brief.refs.find((r) => r.focus === "composition")?.balance ?? obj.layout,
-    font: obj.font,
-    paper,
-    ink: readableInk(paper, obj.ink),
-    accent: swatches?.[1] ?? requested[1] ?? obj.accent,
-  };
+  const { design, facts } = groundInvitation(brief, obj);
   const tokens = result.usage?.completion_tokens;
   if (remote && !result.model) throw Error("missing_model");
   const proof: Proof = {
@@ -220,6 +232,7 @@ export async function createIllustration(
     quality: "medium",
     n: 1,
     output_format: "webp",
+    output_compression: 85,
     prompt: [
       layer === "foreground"
         ? "Create one detailed isolated foreground object for an invitation, on a completely transparent background. Preserve fine edges and material detail. No backdrop, border, floor or lettering."
@@ -279,5 +292,16 @@ export async function createIllustration(
     item.length > 12e6
   )
     throw Error("art");
-  return "data:image/webp;base64," + item;
+  const budget = brief.animateArtwork ? 1_950_000 : 3_950_000;
+  if (item.length <= budget) return "data:image/webp;base64," + item;
+  const { getSharp } = await import("next/experimental/image-optimizer-transform");
+  const sharp = getSharp(undefined, undefined);
+  const source = Buffer.from(item, "base64");
+  for (const width of [1008, 756, 504]) {
+    const bytes = await sharp(source, { limitInputPixels: 4_000_000 })
+      .resize({ width, withoutEnlargement: true }).webp({ quality: 82 }).toBuffer();
+    if (4 * Math.ceil(bytes.length / 3) <= budget)
+      return "data:image/webp;base64," + bytes.toString("base64");
+  }
+  throw Error("art_size");
 }

@@ -1,8 +1,12 @@
 import type { Composition } from "./composition";
 export type Language = "ar" | "en";
+export type CalendarDisplay = "gregory" | "islamic-umalqura" | "both";
+export type GuestTone = "feminine" | "masculine" | "plural";
 export type Format = "image" | "video" | "web";
 export const motifs = [
   "garden",
+  "jasmine",
+  "chandelier",
   "arch",
   "weave",
   "petals",
@@ -19,8 +23,10 @@ export interface Design {
   ink: string;
   accent: string;
   layout: Layout;
-  font: "classic" | "modern";
+  font: "classic" | "modern" | "kufi" | "ruqaa";
   finish?: Finish;
+  ornamentMotion?: "still" | "descend" | "float" | "pulse";
+  ornamentGlow?: boolean;
   tintArtwork?: boolean;
   composition?: Composition;
 }
@@ -43,6 +49,7 @@ export interface Reference {
   note: string;
 }
 export interface Invitation {
+  calendar?: CalendarDisplay;
   language: Language;
   design: Design;
   facts: Facts;
@@ -59,6 +66,7 @@ export interface Proof {
   promptTokens?: number;
 }
 export interface Draft {
+  tone?: GuestTone;
   version: 1;
   ui: Language;
   invitation: Invitation;
@@ -200,26 +208,27 @@ export const sampleFacts: Record<Language, Facts> = {
     rsvp: "",
   },
 };
-export function templateSample(key: string | null, language: Language): Facts {
+export function templateSample(key: string | null, language: Language, tone: GuestTone = "plural"): Facts {
   const facts = { ...sampleFacts[language] };
   const ar = language === "ar";
-  if (key === "grad")
-    return {
-      ...facts,
-      title: ar ? "دعوة تخرّج" : "A graduation invitation",
-      names: ar ? "ريم" : "Reem",
-      wording: ar
-        ? "تمّت بحمد الله رحلة الدراسة، ويسعدني تشاركوني فرحة تخرّجي"
-        : "Join me to celebrate my graduation and the beginning of a new chapter.",
-    };
-  if (key === "milkah")
-    return {
-      ...facts,
-      title: ar ? "دعوة مِلكة" : "An engagement invitation",
-      wording: ar
-        ? "بكلّ المحبّة، نعزمكم على مِلكتنا ونفرح بوجودكم بيننا"
-        : "Our families would love you to join us to celebrate our engagement.",
-    };
+  if (key === "grad") {
+    facts.title = ar ? "دعوة تخرّج" : "A graduation invitation";
+    facts.names = ar ? "ريم" : "Reem";
+    facts.wording = ar
+      ? "تمّت بحمد الله رحلة الدراسة، ويسعدني تشاركوني فرحة تخرّجي"
+      : "Join me to celebrate my graduation and the beginning of a new chapter.";
+  } else if (key === "milkah") {
+    facts.title = ar ? "دعوة مِلكة" : "An engagement invitation";
+    facts.wording = ar
+      ? "بكلّ المحبّة، نعزمكم على مِلكتنا ونفرح بوجودكم بيننا"
+      : "Our families would love you to join us to celebrate our engagement.";
+  }
+  if (ar && tone !== "plural") {
+    const suffix = tone === "feminine" ? "كِ" : "كَ";
+    facts.wording = key === "grad"
+      ? "يسعدني حضور" + suffix + " ومشاركتي فرحة تخرّجي"
+      : facts.wording.replace(/كم/g, suffix);
+  }
   return facts;
 }
 export function initialDraft(): Draft {
@@ -233,6 +242,7 @@ export function initialDraft(): Draft {
       artwork: null,
     },
     brief: "",
+    tone: "plural",
     references: [],
     format: "image",
     template: "najd",
@@ -240,18 +250,22 @@ export function initialDraft(): Draft {
     sample: true,
   };
 }
-export function dateLabel(facts: Facts, language: Language) {
+export function dateLabel(facts: Facts, language: Language, calendar: CalendarDisplay = "gregory") {
   if (!validDate(facts.date)) return "";
-  return new Intl.DateTimeFormat(
-    language === "ar" ? "ar-SA-u-ca-gregory" : "en-GB",
-    {
-      weekday: "long",
-      day: "numeric",
-      month: "long",
+  const date = new Date(facts.date + "T12:00:00Z");
+  const locale = language === "ar" ? "ar-SA" : "en-GB";
+  function format(system: "gregory" | "islamic-umalqura", includeWeekday: boolean) {
+    return new Intl.DateTimeFormat(locale, {
+      calendar: system,
+      weekday: includeWeekday ? "long" : undefined,
       year: "numeric",
+      month: "long",
+      day: "numeric",
       timeZone: "UTC",
-    },
-  ).format(new Date(facts.date + "T12:00:00Z"));
+    }).format(date);
+  }
+  if (calendar === "both") return format("gregory", true) + "\n" + format("islamic-umalqura", false);
+  return format(calendar === "islamic-umalqura" ? calendar : "gregory", true);
 }
 export function validDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;

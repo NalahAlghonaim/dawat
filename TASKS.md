@@ -16,3 +16,5 @@ Codex is the writer for M02. The current interactive studio is the sprint delive
 Original AI layouts and prompt caching are prepared locally. Builds, tests and paid generation are reserved for the owner.
 
 Frosted loading states, higher-detail reference inputs and a general Claude-to-image-model art pipeline are prepared locally. Image generation and optional foreground motion await an image API key and owner testing. The owner authorized committing and pushing the current patch.
+
+The production database, policies, draft RPC, anonymous authentication and production redirect settings are present. Outside-team host confirmation emails need a custom sender. The local studio and sharing update is pending release and owner testing. The first manual check is publishing a fictional invitation, opening its WhatsApp preview, replying as a guest, and finding that reply in My invitations.

@@ -1,4 +1,4 @@
-import { limits, type Facts, type Language } from "./invitation";
+import { limits, type Facts, type Language, type GuestTone } from "./invitation";
 const occasions = [
   {
     match: /تخر[ّ]?ج|graduation/i,
@@ -63,6 +63,7 @@ export function groundedCopy(
   brief: string,
   lang: Language,
   raw: Record<string, string>,
+  tone: GuestTone = "plural",
 ): Pick<Facts, "title" | "names" | "wording" | "venue"> {
   const occasion = occasions.find((o) => o.match.test(brief));
   const chosen =
@@ -70,6 +71,10 @@ export function groundedCopy(
     (lang === "ar"
       ? ["دعوة خاصة", "يسعدنا حضوركم ومشاركتكم هذه المناسبة."]
       : ["An invitation", "We would be delighted to celebrate with you."]);
+  const singularEnding = tone === "feminine" ? "كِ" : "كَ";
+  const fallback = lang === "ar" && tone !== "plural"
+    ? chosen[1].replace(/كم/g, singularEnding)
+    : chosen[1];
   const explicit = (re: RegExp, max: number) =>
     brief.match(re)?.[1].trim().slice(0, max);
   const supplied = raw.names.trim();
@@ -115,9 +120,13 @@ export function groundedCopy(
     /ألوان|اللون|بدون|المكان:|التصميم|تصميم|أود أن|تواصلكم|لوحة|نقشة|وصف|prompt|motif|palette|without|#[a-f\d]{6}|\d{2}:\d{2}/iu.test(
       line,
     );
+  const matchesTone = lang !== "ar" || (tone === "plural"
+    ? !/(?:حضور|ندعو|مشاركت|حيّا|دعوت)ك[َِ]/u.test(line)
+    : !/(?:حضور|ندعو|مشاركت|حيّا|دعوت)كم/u.test(line) &&
+      !(tone === "feminine" ? /كَ(?=[^\p{L}\p{M}]|$)/u : /كِ(?=[^\p{L}\p{M}]|$)/u).test(line));
   const safe =
     lang === "ar"
-      ? /(ندعوكم|يسعدنا|يسرنا|يسرّنا|نتشرّف|نتشرف|يا هلا|حيّاكم|حياكم|فرحتنا|مشاركتنا)/u.test(
+      ? /(ندعوك|دعوتك|حضورك|حيّاك|حياك|يسعدنا|يسرنا|يسرّنا|نتشرّف|نتشرف|يا هلا|حيّاكم|حياكم|فرحتنا|مشاركتنا)/u.test(
           line,
         )
       : /join|celebrat|invit|welcome|company|gather/i.test(line);
@@ -129,8 +138,8 @@ export function groundedCopy(
       : raw.title.trim().slice(0, limits.title) || chosen[0],
     wording:
       approved ??
-      (!wrongLanguage && !usesBrief && !repeatsNames && safe && line.length <= 150
+      (!wrongLanguage && !usesBrief && !repeatsNames && safe && matchesTone && line.length <= 150
         ? line
-        : chosen[1]),
+        : fallback),
   };
 }

@@ -35,7 +35,7 @@ Prepared Supabase email/password sign-in, account creation, private host drafts,
 
 English testers can open /?lang=en. New samples switch invitation language with the interface. Existing custom wording is preserved. Account and RSVP pages have Arabic and English controls.
 
-The SQL migration is supabase/migrations/20261212_accounts_rsvp.sql. It enables row-level security, owner-only drafts and attendee-specific reply access. Saving the invitation and its private draft uses one database transaction. The browser uses the publishable key. TypeScript and the production build passed. The owner supplied Supabase settings. A read-only project check accepted the public key and returned PGRST205 because the invitation table is absent. The database migration and anonymous sign-in configuration are pending. Live authentication, database policies and persistence have not been exercised. The owner will configure the database and perform the live tests. No paid AI generation was invoked for this update.
+At the initial account implementation, the SQL migration was prepared in supabase/migrations/20261212_accounts_rsvp.sql. It enables row-level security, owner-only drafts and attendee-specific reply access. Saving the invitation and its private draft uses one database transaction. The browser uses the publishable key. TypeScript and the production build passed. The owner supplied Supabase settings. A read-only project check accepted the public key and returned PGRST205 because the invitation table is absent. The database migration and anonymous sign-in configuration are pending. Live authentication, database policies and persistence have not been exercised. The owner will configure the database and perform the live tests. No paid AI generation was invoked for this update.
 
 
 ## Claude design integration prepared
@@ -57,3 +57,13 @@ The generation workflow now asks Claude to produce general art direction from th
 Reference previews are now prepared at up to 768 pixels, with a bounded smaller fallback for complex uploads. This applies to saved drafts as well as new uploads. New references default to a visual-style role. The generated text remains a separate editable layer.
 
 Fixed case-insensitive name grounding and natural English name phrases. Guest pages omit empty name, date, time and venue rows. Existing saved designs remain readable. No builds, tests, generation calls or account changes were run for this update at the owner's request. Live quality and API compatibility require owner testing. Detailed artwork requires OPENAI_API_KEY, and separate animated artwork uses two generated images. The owner authorized committing and pushing the update for Vercel to build.
+
+## Production configuration and studio update
+
+The production Supabase dashboard now lists invitations, invitation_drafts and rsvps, the invoker save_invitation function and the seven invitation, draft and guest access policies. Anonymous sign-in and email confirmation are enabled. The Site URL and redirect list include the production Dawat domain. Custom SMTP is outstanding for confirmation emails to people outside the Supabase project team. Guest RSVP uses anonymous authentication. This inspection used dashboard configuration only.
+
+The pending local release adds WhatsApp sharing and a JPEG preview derived from the published invitation, including its foreground. Published HTML and the preview resolve the publication flag on each request. Hosts can page and filter replies and see attendance totals. Cloud drafts preserve uploaded audio. The hosted page can reduce image resolution to fit the existing database limit while the local export keeps full resolution.
+
+Claude Haiku 5.5 handles a standard brief, references, wording and layout in one request. Optional custom illustrations use OpenAI. The Nebius sponsor flow is available at /?engine=nebius and reports actual completion telemetry when invoked. Templates, changes to lettering, free ornament animation and exports run on the device. Options include Umm al-Qura Hijri dates, guest forms of address, Aref Ruqaa and Reem Kufi. The preview takes priority on smaller screens and draft storage errors release the editor.
+
+The owner is handling builds, tests and paid calls. No live RSVP, message or AI request was made during this update.

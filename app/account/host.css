@@ -1,0 +1,75 @@
+.host-heading,
+.host-actions,
+.reply-filters,
+.reply-list li {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  flex-wrap: wrap;
+}
+
+.host-heading,
+.reply-list li {
+  justify-content: space-between;
+}
+
+.host-actions {
+  margin-block: 1rem;
+}
+
+.host-actions a,
+.host-actions button,
+.host-heading button {
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  padding: .5rem .8rem;
+  text-decoration: none;
+}
+
+.host-actions .whatsapp-link {
+  background: #284e41;
+  border-color: #284e41;
+  color: #fff;
+}
+
+.host-events .account-card {
+  margin-block: 1rem;
+}
+
+.host-replies {
+  padding-block: .75rem;
+}
+
+.reply-filters {
+  margin-block: .25rem 1rem;
+}
+
+.reply-filters button[aria-pressed=true] {
+  color: #fff;
+  background: var(--wine);
+  border-color: var(--wine);
+}
+
+.reply-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.reply-list li {
+  padding: .6rem .2rem;
+  border-block-end: 1px solid var(--edge);
+}
+
+.reply-list span {
+  font-size: .88rem;
+  color: var(--muted);
+}
+
+.host-notice:empty {
+  display: none;
+}
+
+.host-notice {
+  margin-block: 1rem;
+}

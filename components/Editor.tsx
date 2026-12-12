@@ -1,9 +1,15 @@
+import { moveMotifText } from "../lib/composition";
+import { TonePicker } from "./TonePicker";
 import { CompositionEditor } from "./CompositionEditor";
 import {
+  dateLabel,
+  type CalendarDisplay,
   limits,
   readableInk,
   type Design,
   type Finish,
+  type Format,
+  type GuestTone,
   templates,
   type Invitation,
   type Language,
@@ -14,11 +20,17 @@ export function Editor({
   ui,
   onChange,
   onLanguage,
+  tone,
+  onTone,
+  format,
 }: {
   inv: Invitation;
   ui: Language;
+  format: Format;
   onChange: (i: Invitation) => void;
   onLanguage: (l: Language) => void;
+  tone: GuestTone;
+  onTone?: (tone: GuestTone) => void;
 }) {
   const t = (a: string, e: string) => (ui === "ar" ? a : e);
   const fields = [
@@ -47,6 +59,7 @@ export function Editor({
           <option value="en">English</option>
         </select>
       </div>
+      {onTone && <TonePicker ui={ui} tone={tone} onChange={onTone} />}
       <div className="fields-grid">
         {fields.map(([k, ar, en]) => (
           <label className={["date", "time"].includes(k) ? "" : "wide"} key={k}>
@@ -90,6 +103,18 @@ export function Editor({
             )}
           </label>
         ))}
+        <label className="wide calendar-format">
+          {t("التقويم على الدعوة", "Calendar on the invitation")}
+          <select value={inv.calendar ?? "gregory"}
+            onChange={e => onChange({ ...inv, calendar: e.target.value as CalendarDisplay })}>
+            <option value="gregory">{t("ميلادي", "Gregorian")}</option>
+            <option value="islamic-umalqura">{t("هجري · أم القرى", "Hijri · Umm al-Qura")}</option>
+            <option value="both">{t("ميلادي وهجري", "Gregorian and Hijri")}</option>
+          </select>
+          {inv.facts.date && <small lang={inv.language} dir="auto">
+            {dateLabel(inv.facts, inv.language, inv.calendar)}
+          </small>}
+        </label>
       </div>
       <section
         className="palette-editor"
@@ -183,19 +208,21 @@ export function Editor({
                   ...inv,
                   design: {
                     ...inv.design,
-                    font: e.target.value as "classic" | "modern",
+                    font: e.target.value as Design["font"],
                   },
                 })
               }
             >
               <option value="classic">{t("كلاسيكي", "Classic")}</option>
               <option value="modern">{t("معاصر", "Modern")}</option>
+              <option value="kufi">{t("ريم كوفي", "Reem Kufi")}</option>
+              <option value="ruqaa">{t("عارف رقعة", "Aref Ruqaa")}</option>
             </select>
           </label>
           <label>
             {t("موضع الرسم", "Artwork position")}
             <select
-              disabled={!!inv.artwork || !!inv.design.composition}
+              disabled={!!inv.artwork || (!!inv.design.composition && !inv.design.composition.useMotif)}
               value={inv.design.layout}
               onChange={(e) =>
                 onChange({
@@ -203,6 +230,9 @@ export function Editor({
                   design: {
                     ...inv.design,
                     layout: e.target.value as "ground" | "crown",
+                    composition: inv.design.composition
+                      ? moveMotifText(inv.design.composition, e.target.value === "crown")
+                      : undefined,
                   },
                 })
               }
@@ -214,16 +244,22 @@ export function Editor({
           <label className="wide">
             {t("الرسم", "Illustration")}
             <select
-              value={inv.artwork ? "custom" : inv.design.composition ? "composition" : inv.design.motif}
+              value={inv.artwork ? "custom" : inv.design.composition && !inv.design.composition.useMotif ? "composition" : inv.design.motif}
               onChange={(e) =>
                 onChange({
                   ...inv,
                   artwork: null,
-                  design: { ...inv.design, motif: e.target.value as Motif, composition: undefined },
+                  artworkMode: undefined,
+                  foreground: undefined,
+                  design: {
+                    ...inv.design,
+                    motif: e.target.value as Motif,
+                    composition: inv.design.composition ? { ...inv.design.composition, useMotif: true, decoration: [] } : undefined,
+                  },
                 })
               }
             >
-              {inv.design.composition && !inv.artwork && (
+              {inv.design.composition && !inv.design.composition.useMotif && !inv.artwork && (
                 <option value="composition">{t("رسوم أصلية", "Original vector artwork")}</option>
               )}
               {inv.artwork && (
@@ -236,10 +272,33 @@ export function Editor({
                   {tmp[ui]}
                 </option>
               ))}
+              <option value="jasmine">{t("زهر الفلّ", "Jasmine sprigs")}</option>
+              <option value="chandelier">{t("ثريّا", "Chandelier")}</option>
               <option value="plain">{t("من دون رسم", "Type only")}</option>
             </select>
           </label>
         </div>
+        {format !== "image" && !inv.artwork && (!inv.design.composition || inv.design.composition.useMotif) && inv.design.motif !== "plain" && (
+          <div className="fields-grid motion-fields">
+            <label>
+              {t("حركة الزخرفة", "Ornament motion")}
+              <select value={inv.design.ornamentMotion ?? "still"} onChange={event => onChange({
+                ...inv, design: { ...inv.design, ornamentMotion: event.target.value as Design["ornamentMotion"] },
+              })}>
+                <option value="still">{t("ثابتة", "Still")}</option>
+                <option value="descend">{t("تنسدل", "Descend")}</option>
+                <option value="float">{t("تتمايل", "Float")}</option>
+                <option value="pulse">{t("تنبض", "Pulse")}</option>
+              </select>
+            </label>
+            <label className="check-label">
+              <input type="checkbox" checked={Boolean(inv.design.ornamentGlow)} onChange={event => onChange({
+                ...inv, design: { ...inv.design, ornamentGlow: event.target.checked },
+              })} />
+              {t("وهج خفيف", "Soft glow")}
+            </label>
+          </div>
+        )}
         {inv.design.composition && (
           <CompositionEditor language={ui} composition={inv.design.composition}
             change={composition => onChange({ ...inv, design: { ...inv.design, composition } })} />

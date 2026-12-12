@@ -1,9 +1,11 @@
 import { useRef, useState } from "react";
 import { readReference } from "../lib/references";
-import type { Draft, Reference } from "../lib/invitation";
+import type { Draft, GuestTone, Reference } from "../lib/invitation";
+import { TonePicker } from "./TonePicker";
 import { Icon } from "./Icon";
 export interface Services {
-  provider: "local" | "nebius";
+  provider: "claude" | "local" | "nebius" | "unavailable";
+  nebius: boolean;
   localAvailable: boolean;
   vision: boolean;
   illustration: boolean;
@@ -17,13 +19,13 @@ export function BriefPanel({
   setLocalOnly,
   illustration,
   setIllustration,
-  originalDesign,
-  setOriginalDesign,
+  sponsor,
   animateArtwork,
   setAnimateArtwork,
   generate,
   busy,
   onLoadingChange,
+  onTone,
 }: {
   draft: Draft;
   update: (changes: Partial<Draft>) => void;
@@ -32,13 +34,13 @@ export function BriefPanel({
   setLocalOnly: (v: boolean) => void;
   illustration: boolean;
   setIllustration: (v: boolean) => void;
-  originalDesign: boolean;
-  setOriginalDesign: (v: boolean) => void;
+  sponsor: boolean;
   animateArtwork: boolean;
   setAnimateArtwork: (v: boolean) => void;
   generate: () => void;
   busy: boolean;
   onLoadingChange: (loading: boolean) => void;
+  onTone: (tone: GuestTone) => void;
 }) {
   const ar = draft.ui === "ar",
     t = (a: string, e: string) => (ar ? a : e);
@@ -200,94 +202,53 @@ export function BriefPanel({
           </div>
         ))}
       </div>
-      {services.provider === "nebius" && services.localAvailable && (
+      <TonePicker ui={draft.ui} tone={draft.tone ?? "plural"} onChange={onTone} />
+      {!sponsor && services.localAvailable && services.provider !== "local" && (
         <label className="check-label">
-          <input type="checkbox" checked={localOnly} disabled={busy}
+          <input type="checkbox" checked={localOnly}
             onChange={event => setLocalOnly(event.target.checked)} />
-          {t("استخدام النموذج المحلي على جهازي", "Use the on-device model")}
+          {t("تصميم خاص على هذا الجهاز", "Design privately on this device")}
         </label>
       )}
-      {!localOnly && services.designer && (
-        <label className="check-label">
-          <input type="checkbox" checked={originalDesign} disabled={busy}
-            onChange={event => setOriginalDesign(event.target.checked)} />
-          {t("تكوين ورسوم أصلية عبر Claude", "Original layout and vector artwork with Claude")}
-        </label>
-      )}
-      {!localOnly && (
-        <label className="check-label">
-          <input
-            type="checkbox"
-            checked={illustration}
-            disabled={busy || !services.illustration}
-            onChange={(e) => {
-              setIllustration(e.target.checked);
-              if (e.target.checked && services.designer) setOriginalDesign(true);
-            }}
-          />
-          {t(
-            "رسوم وتفاصيل مولّدة من الوصف والمراجع عبر OpenAI",
-            "Generate detailed artwork from the brief and references with OpenAI",
+      {!localOnly && services.illustration && (
+        <div className="art-options">
+          <label className="check-label">
+            <input type="checkbox" checked={illustration}
+              onChange={event => setIllustration(event.target.checked)} />
+            <span>
+              {t("إضافة رسم خاص", "Add a custom illustration")}
+              <small>{t("توليد صورة إضافية من وصفك ومراجعك.", "Generate an extra image from your brief and references.")}</small>
+            </span>
+          </label>
+          {illustration && !sponsor && services.provider === "claude" && draft.format !== "image" && (
+            <label className="check-label">
+              <input type="checkbox" checked={animateArtwork}
+                onChange={event => setAnimateArtwork(event.target.checked)} />
+              {t("تحريك عنصر مستقل · صورتان", "Animate a separate detail · two images")}
+            </label>
           )}
-        </label>
-      )}
-      {!localOnly && !services.illustration && (
-        <small>{t(
-          "توليد الخامات والرسوم التفصيلية يحتاج إلى تفعيل خدمة الصور. توليد التكوين والرسوم المتجهة متاح عبر Claude.",
-          "Detailed textures and illustrations require a connected image service. Claude can generate layouts and vector decoration.",
-        )}</small>
-      )}
-      {!localOnly && illustration && originalDesign && draft.format !== "image" && (
-        <label className="check-label">
-          <input type="checkbox" checked={animateArtwork} disabled={busy}
-            onChange={event => setAnimateArtwork(event.target.checked)} />
-          {t("عنصر متحرك مستقل · يولّد صورتين", "Separate animated foreground · generates two images")}
-        </label>
+        </div>
       )}
       <div className="generate-row">
-        <button
-          className="primary"
-          disabled={busy || uploading || draft.brief.trim().length < 4}
-          onClick={generate}
-        >
+        <button className="primary"
+          disabled={busy || uploading || draft.brief.trim().length < 4 || (sponsor ? !services.nebius : services.provider === "unavailable")}
+          onClick={generate}>
           <Icon name="pen" />
-          {busy
-            ? t("جارٍ تصميم الدعوة…", "Designing invitation…")
-            : t("صمّمي دعوتي", "Generate invitation")}
+          {busy ? t("جارٍ تصميم الدعوة…", "Designing invitation…") : t("تصميم دعوتي", "Generate invitation")}
         </button>
-        <span className="provider">
-          {services.provider === "local" || localOnly
-            ? t("النموذج على جهازك", "On-device model")
-            : "Nebius Token Factory"}
-          {!localOnly && originalDesign && " + Claude"}
-        </span>
+        {sponsor && <span className="provider" dir="ltr">Nebius Token Factory</span>}
       </div>
-      {!localOnly && services.provider === "nebius" && (
-        <small>
-          {t(
-            "يُرسل الوصف وتفضيلات المراجع إلى Nebius عند التصميم.",
-            "Generation sends the brief and reference preferences to Nebius.",
-          )}
-          {services.vision &&
-            t(
-              " وتُرسل الصور المصغّرة أيضًا.",
-              " Reference previews are also sent.",
-            )}
-        </small>
+      {(sponsor ? !services.nebius : services.provider === "unavailable") && (
+        <small>{t("يمكنك البدء من القوالب حتى يتاح التوليد.", "You can start from a template while generation is unavailable.")}</small>
       )}
-      {!localOnly && originalDesign && (
-        <small>{t(
-          "يُرسل الوصف وصور المراجع إلى Claude لتصميم تكوين جديد. يستخدم رصيد API.",
-          "Your brief and reference images go to Claude for an original design using API credit.",
-        )}</small>
-      )}
-      {!localOnly && illustration && (
-        <small>
-          {t(
-            "ستُرسل صور المراجع والوصف إلى OpenAI لإنشاء الرسم.",
-            "Your reference previews and brief will be sent to OpenAI to create the illustration.",
-          )}
-        </small>
+      {!localOnly && services.provider !== "local" && (sponsor ? services.nebius : services.provider !== "unavailable") && (
+        <details className="processing-info">
+          <summary>{t("كيف يُستخدم وصفي؟", "How is my brief used?")}</summary>
+          <p>{sponsor || services.provider === "nebius"
+            ? t("يستخدم Nebius وصفك وتفضيلات المراجع لتوليد الدعوة.", "Nebius uses your brief and reference preferences to generate the invitation.")
+            : t("يستخدم Claude الوصف وصور المراجع لصياغة النص وترتيب عناصر الدعوة.", "Claude uses your brief and reference previews to write and lay out the invitation.")}</p>
+          {illustration && <p>{t("تستخدم OpenAI الوصف وصور المراجع عند تفعيل الرسم الخاص.", "OpenAI receives the brief and reference previews when custom illustration is selected.")}</p>}
+        </details>
       )}
     </div>
   );

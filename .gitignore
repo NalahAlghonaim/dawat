@@ -8,6 +8,7 @@ next-env.d.ts
 .DS_Store
 npm-debug.log*
 .local-ai/
+*.gguf
 .local-data/
 evidence/private/
 evidence/

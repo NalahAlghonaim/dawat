@@ -4,10 +4,12 @@ The retained starter and previous work are described in BASELINE.md. Code assist
 
 The Najd Garden sample illustration in public/art/najd.webp was generated using the built-in image generation tool. It is a supplied studio asset. The other template motifs are drawn in code. The image generation prompt is in ART-PROMPT.txt. The sample uses fictional details and does not draw from a host’s private images.
 
-Amiri and IBM Plex Sans Arabic are bundled from the Google Fonts upstream repositories with the SIL Open Font License texts in public/fonts. The local model is Qwen3-1.7B (Apache 2.0), using the Unsloth Q4_K_M quantisation. The llama.cpp release and model are pinned and checksum verified by the setup script. Their files are ignored by Git. Mediabunny handles browser video encoding and MP4 packaging. Dependency versions are in package-lock.json.
+Amiri, IBM Plex Sans Arabic, Aref Ruqaa and Reem Kufi are bundled from the Google Fonts upstream repositories with the SIL Open Font License texts in public/fonts. The local model is Qwen3-1.7B (Apache 2.0), using the Unsloth Q4_K_M quantisation. The llama.cpp release and model are pinned and checksum verified by the setup script. Their files are ignored by Git. Mediabunny handles browser video encoding and MP4 packaging. Dependency versions are in package-lock.json.
 
 - [Amiri](https://github.com/google/fonts/tree/main/ofl/amiri)
 - [IBM Plex Sans Arabic](https://github.com/google/fonts/tree/main/ofl/ibmplexsansarabic)
+- [Aref Ruqaa](https://github.com/google/fonts/tree/main/ofl/arefruqaa)
+- [Reem Kufi](https://github.com/google/fonts/tree/main/ofl/reemkufi)
 - [Qwen model card](https://huggingface.co/Qwen/Qwen3-1.7B-GGUF)
 - [Quantised weights](https://huggingface.co/unsloth/Qwen3-1.7B-GGUF)
 - [llama.cpp build](https://github.com/ggml-org/llama.cpp/releases/tag/b13171)
