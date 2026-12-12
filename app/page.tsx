@@ -19,6 +19,7 @@ import { Templates } from "../components/Templates";
 import { VideoSettings } from "../components/VideoSettings";
 import { NebiusModelBadge } from "../components/NebiusModelBadge";
 import { Preview } from "../components/Preview";
+import { ClaudeDesignDetails } from "../components/ClaudeDesignDetails";
 import { Editor } from "../components/Editor";
 import { Icon, type IconName } from "../components/Icon";
 type Tab = "brief" | "templates" | "text";
@@ -35,9 +36,11 @@ export default function Home() {
       localAvailable: false,
       vision: false,
       illustration: false,
+      designer: false,
     }),
     [illustration, setIllustration] = useState(false),
-    [localOnly, setLocalOnly] = useState(false);
+    [localOnly, setLocalOnly] = useState(false),
+    [originalDesign, setOriginalDesign] = useState(false);
   const [result, setResult] = useState<{
     blob: Blob;
     name: string;
@@ -76,7 +79,10 @@ export default function Home() {
     fetch("/api/design")
       .then((r) => r.json())
       .then((x) => {
-        if (alive) setServices(x);
+        if (alive) {
+          setServices(x);
+          setOriginalDesign(Boolean(x.designer));
+        }
       })
       .catch(() => {});
     return () => {
@@ -133,6 +139,7 @@ export default function Home() {
     update({
       template: key,
       proof: null,
+      designProof: null,
       invitation: {
         ...draft.invitation,
         design: { ...template.design },
@@ -178,6 +185,7 @@ export default function Home() {
           ),
           localOnly,
           illustration: !localOnly && illustration,
+          originalDesign: !localOnly && originalDesign,
         }),
       });
       const data = await response.json();
@@ -190,12 +198,18 @@ export default function Home() {
       update({
         invitation: data.invitation,
         proof: data.proof,
+        designProof: data.designProof ?? null,
         template: null,
         sample: false,
       });
       setTab("text");
       setMessage(
-        data.warning
+        data.warning === "design" || data.warning === "design_art"
+          ? t(
+              "جهز النص، لكن تعذّر توليد التصميم الأصلي عبر Claude. المسودة تستخدم تكوينًا جاهزًا.",
+              "The wording is ready, but Claude could not generate an original design. This draft uses a preset layout.",
+            ) + (data.designStatus ? " (Claude HTTP " + data.designStatus + ")" : "")
+          : data.warning
           ? t(
               "جهز النص والتصميم. تعذّر إنشاء الرسم الإضافي.",
               "Your text and design are ready. The additional artwork request failed.",
@@ -439,6 +453,8 @@ export default function Home() {
                       setLocalOnly={setLocalOnly}
                       illustration={illustration}
                       setIllustration={setIllustration}
+                      originalDesign={originalDesign}
+                      setOriginalDesign={setOriginalDesign}
                     />
                     {confirmReplace && (
                       <div className="replace" role="group">
@@ -537,6 +553,9 @@ export default function Home() {
             )}
             {draft.proof?.provider === "nebius" && (
               <NebiusModelBadge proof={draft.proof} language={draft.ui} />
+            )}
+            {draft.designProof && (
+              <ClaudeDesignDetails proof={draft.designProof} language={draft.ui} />
             )}
             {draft.proof?.provider === "local" && (
               <details className="proof">

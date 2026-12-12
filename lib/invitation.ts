@@ -1,3 +1,4 @@
+import type { Composition } from "./composition";
 export type Language = "ar" | "en";
 export type Format = "image" | "video" | "web";
 export const motifs = [
@@ -21,6 +22,7 @@ export interface Design {
   font: "classic" | "modern";
   finish?: Finish;
   tintArtwork?: boolean;
+  composition?: Composition;
 }
 export interface Facts {
   title: string;
@@ -64,6 +66,14 @@ export interface Draft {
   references: Reference[];
   template: string | null;
   proof: Proof | null;
+  designProof?: {
+    model: string;
+    latencyMs: number;
+    inputTokens: number;
+    outputTokens: number;
+    cacheWriteTokens: number;
+    cacheReadTokens: number;
+  } | null;
   sample: boolean;
   videoSeconds?: number;
   soundtrack?: Soundtrack;

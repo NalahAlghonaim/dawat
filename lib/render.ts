@@ -5,6 +5,7 @@ import {
   type Invitation,
 } from "./invitation";
 import { loadImage } from "./references";
+import { compositionFields } from "./composition";
 export const WIDTH = 1080,
   HEIGHT = 1920,
   SECONDS = 14;
@@ -273,10 +274,12 @@ function textBlock(
   maxWidth: number,
   family: string,
   lang: string,
+  x = W / 2,
+  align: "left" | "center" | "right" = "center",
 ) {
   if (!text) return;
   c.direction = lang === "ar" ? "rtl" : "ltr";
-  c.textAlign = "center";
+  c.textAlign = align;
   c.textBaseline = "alphabetic";
   let lines: string[] = [];
   let lineHeight = 0;
@@ -292,7 +295,7 @@ function textBlock(
   lines.forEach((line, i) =>
     c.fillText(
       line,
-      W / 2,
+      align === "left" ? x - maxWidth / 2 : align === "right" ? x + maxWidth / 2 : x,
       center + (i - (lines.length - 1) / 2) * lineHeight + shift,
     ),
   );
@@ -356,6 +359,24 @@ export async function makeLayers(
         c.globalAlpha = 1;
       }
     }
+  } else if (d.composition) {
+    for (const mark of d.composition.decoration) {
+      c.save();
+      c.globalAlpha = mark.opacity;
+      c.lineWidth = mark.strokeWidth;
+      c.lineCap = "round";
+      c.lineJoin = "round";
+      const path = new Path2D(mark.path);
+      if (mark.fill !== "none") {
+        c.fillStyle = d[mark.fill];
+        c.fill(path);
+      }
+      if (mark.stroke !== "none" && mark.strokeWidth > 0) {
+        c.strokeStyle = d[mark.stroke];
+        c.stroke(path);
+      }
+      c.restore();
+    }
   } else {
     c.save();
     const crown = d.layout === "crown";
@@ -403,31 +424,43 @@ export async function makeLayers(
   const sans = "PlexArabic, Arial, sans-serif";
   for (const item of [heading, names, wording, details])
     item.ctx.fillStyle = d.ink;
-  textBlock(heading.ctx, f.title, 123 + offset, 75, 25, 428, serif, l);
-  textBlock(
-    names.ctx,
-    f.names,
-    258 + offset,
-    149,
-    66,
-    447,
-    d.font === "classic" ? serif : sans,
-    l,
-  );
-  textBlock(wording.ctx, f.wording, 393 + offset, 116, 24, 411, serif, l);
-  rule(details.ctx, 478 + offset, d);
-  textBlock(details.ctx, dateLabel(f, l), 534 + offset, 56, 23, 435, serif, l);
-  textBlock(
-    details.ctx,
-    timeLabel(f.time, l),
-    579 + offset,
-    36,
-    17,
-    420,
-    sans,
-    l,
-  );
-  textBlock(details.ctx, f.venue, 633 + offset, 58, 22, 428, serif, l);
+  if (d.composition) {
+    const surfaces = { title: heading, names, wording, date: details, time: details, venue: details };
+    const values = { ...f, date: dateLabel(f, l), time: timeLabel(f.time, l) };
+    for (const field of compositionFields) {
+      const box = d.composition.text[field];
+      textBlock(
+        surfaces[field].ctx, values[field], box.y, box.height, box.size, box.width,
+        d.font === "classic" ? serif : sans, l, box.x, box.align,
+      );
+    }
+  } else {
+    textBlock(heading.ctx, f.title, 123 + offset, 75, 25, 428, serif, l);
+    textBlock(
+      names.ctx,
+      f.names,
+      258 + offset,
+      149,
+      66,
+      447,
+      d.font === "classic" ? serif : sans,
+      l,
+    );
+    textBlock(wording.ctx, f.wording, 393 + offset, 116, 24, 411, serif, l);
+    rule(details.ctx, 478 + offset, d);
+    textBlock(details.ctx, dateLabel(f, l), 534 + offset, 56, 23, 435, serif, l);
+    textBlock(
+      details.ctx,
+      timeLabel(f.time, l),
+      579 + offset,
+      36,
+      17,
+      420,
+      sans,
+      l,
+    );
+    textBlock(details.ctx, f.venue, 633 + offset, 58, 22, 428, serif, l);
+  }
   return {
     paper: d.paper,
     art: art.canvas,

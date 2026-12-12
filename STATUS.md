@@ -27,7 +27,7 @@ Open Build, Nebius and Shelled are selected in the event portal. The authenticat
 
 ## Release status
 
-The Merry Shipmas dashboard showed “Create your project.” The public source repository is https://github.com/NalahAlghonaim/dawat. Vercel deployment, project registration, outside-user feedback and submission are pending. Recheck ms_next_step before submission. See docs/TRACKS.md. Restart locally with `npm run studio`.
+The Merry Shipmas dashboard showed “Create your project.” The public source repository is https://github.com/NalahAlghonaim/dawat. The source is deployed at https://dawat-pi-nine.vercel.app. Project registration, outside-user feedback and submission are pending. Recheck ms_next_step before submission. See docs/TRACKS.md. Restart locally with `npm run studio`.
 
 ## Accounts and bilingual RSVP
 
@@ -36,3 +36,14 @@ Prepared Supabase email/password sign-in, account creation, private host drafts,
 English testers can open /?lang=en. New samples switch invitation language with the interface. Existing custom wording is preserved. Account and RSVP pages have Arabic and English controls.
 
 The SQL migration is supabase/migrations/20261212_accounts_rsvp.sql. It enables row-level security, owner-only drafts and attendee-specific reply access. Saving the invitation and its private draft uses one database transaction. The browser uses the publishable key. TypeScript and the production build passed. The owner supplied Supabase settings. A read-only project check accepted the public key and returned PGRST205 because the invitation table is absent. The database migration and anonymous sign-in configuration are pending. Live authentication, database policies and persistence have not been exercised. The owner will configure the database and perform the live tests. No paid AI generation was invoked for this update.
+
+
+## Claude design integration prepared
+
+Claude Sonnet 5.5 is configured as the default original-layout model, with ANTHROPIC_MODEL available for a model change. Each original-design action first obtains grounded wording from the existing Nebius adapter. Claude then receives the wording, brief and reference thumbnails and returns new vector paths and text boxes. SVG markup and scripts are excluded from the response format. The renderer supports the custom composition across PNG, MP4 and guest-page posters, while preserving earlier templates and saved drafts.
+
+All text and palette colours stay editable. Hosts can move each text block, set its width and size, and change alignment. Vector paths use the paper, ink and accent palette roles. Optional OpenAI illustrations receive the reserved text boxes so that the text layer stays readable.
+
+The shared design instructions use an explicit 5-minute prompt-cache breakpoint. The host's facts and reference images follow that prefix. The UI records returned model, latency, output tokens and actual cache-write/cache-read counts. An unsuccessful Claude request preserves the wording and displays an explicit preset-layout warning. There are no automatic provider retries. Provider calls share the route's time budget.
+
+The owner authorized committing and pushing these changes to main for Vercel to build. The owner requested that builds, tests and paid API calls be left to them. None were run for this integration. Suggested owner checks are English generation, Arabic reference-guided generation within five minutes, editable colours and text placement, saved-draft reload, and all three exports. A cache read is confirmed only if the returned cache_read_input_tokens value is positive.

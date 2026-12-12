@@ -721,6 +721,32 @@ select {
 .model-badge bdi {
   overflow-wrap: anywhere;
 }
+.design-usage, .composition-editor {
+  display: grid;
+  gap: 12px;
+  margin-block: 16px;
+}
+.design-usage {
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+.design-usage div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.design-usage dd {
+  margin: 0;
+}
+.composition-editor label {
+  display: grid;
+  gap: 8px;
+  font-size: 0.85rem;
+}
+.composition-editor input[type="range"] {
+  width: 100%;
+  accent-color: var(--wine);
+}
 .result {
   flex-wrap: wrap;
 }

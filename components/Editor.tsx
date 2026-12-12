@@ -1,3 +1,4 @@
+import { CompositionEditor } from "./CompositionEditor";
 import {
   limits,
   readableInk,
@@ -194,7 +195,7 @@ export function Editor({
           <label>
             {t("موضع الرسم", "Artwork position")}
             <select
-              disabled={!!inv.artwork}
+              disabled={!!inv.artwork || !!inv.design.composition}
               value={inv.design.layout}
               onChange={(e) =>
                 onChange({
@@ -213,15 +214,18 @@ export function Editor({
           <label className="wide">
             {t("الرسم", "Illustration")}
             <select
-              value={inv.artwork ? "custom" : inv.design.motif}
+              value={inv.artwork ? "custom" : inv.design.composition ? "composition" : inv.design.motif}
               onChange={(e) =>
                 onChange({
                   ...inv,
                   artwork: null,
-                  design: { ...inv.design, motif: e.target.value as Motif },
+                  design: { ...inv.design, motif: e.target.value as Motif, composition: undefined },
                 })
               }
             >
+              {inv.design.composition && !inv.artwork && (
+                <option value="composition">{t("رسوم أصلية", "Original vector artwork")}</option>
+              )}
               {inv.artwork && (
                 <option value="custom">
                   {t("الرسمة المولّدة", "Generated artwork")}
@@ -236,6 +240,10 @@ export function Editor({
             </select>
           </label>
         </div>
+        {inv.design.composition && (
+          <CompositionEditor language={ui} composition={inv.design.composition}
+            change={composition => onChange({ ...inv, design: { ...inv.design, composition } })} />
+        )}
       </details>
     </div>
   );

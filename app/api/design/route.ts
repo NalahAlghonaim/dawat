@@ -3,6 +3,8 @@ import {
   designInvitation,
   createIllustration,
 } from "../../../lib/generation";
+import { createComposition } from "../../../lib/claude-design";
+export const maxDuration = 300;
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 const state = { active: false, used: [] as number[] };
@@ -22,6 +24,7 @@ export async function GET() {
     localAvailable,
     vision: process.env.NEBIUS_VISION === "1",
     illustration: !!process.env.OPENAI_API_KEY,
+    designer: !!process.env.ANTHROPIC_API_KEY,
   });
 }
 export async function POST(req: Request) {
@@ -64,29 +67,47 @@ export async function POST(req: Request) {
   if (!input) return json({ error: "input" }, 400);
   if (input.illustration && !process.env.OPENAI_API_KEY)
     return json({ error: "art_unconfigured" }, 503);
+  if (input.originalDesign && !process.env.ANTHROPIC_API_KEY)
+    return json({ error: "designer_unconfigured" }, 503);
   if (state.active) return json({ error: "busy" }, 429);
   const paid = Boolean(
     (!input.localOnly && process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL_ID) ||
-      input.illustration,
+      input.illustration || input.originalDesign,
   );
   state.used = state.used.filter((t) => t > Date.now() - 3600000);
   if (paid && state.used.length >= 8) return json({ error: "quota" }, 429);
   state.active = true;
   if (paid) state.used.push(Date.now());
   try {
-    const { design, facts, proof } = await designInvitation(input);
+    const signal = AbortSignal.any([req.signal, AbortSignal.timeout(275000)]);
+    const { design, facts, proof } = await designInvitation(input, signal);
     let artwork = null;
-    let warning = null;
+    let warning: "design" | "art" | "design_art" | null = null;
+    let designStatus: number | null = null;
+    let designProof: Awaited<ReturnType<typeof createComposition>>["proof"] | null = null;
+    if (input.originalDesign) {
+      try {
+        const composed = await createComposition(input, design, facts, signal);
+        design.composition = composed.composition;
+        designProof = composed.proof;
+      } catch (error) {
+        warning = "design";
+        if (error && typeof error === "object" && "status" in error &&
+            typeof error.status === "number") designStatus = error.status;
+      }
+    }
     if (input.illustration) {
       try {
-        artwork = await createIllustration(input, design);
+        artwork = await createIllustration(input, design, signal);
       } catch {
-        warning = "art";
+        warning = warning === "design" ? "design_art" : "art";
       }
     }
     return json({
       invitation: { language: input.language, design, facts, artwork },
       proof,
+      designProof,
+      designStatus,
       warning,
     });
   } catch (error) {

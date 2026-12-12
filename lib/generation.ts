@@ -25,6 +25,7 @@ export interface Brief {
   format?: Format;
   illustration: boolean;
   localOnly?: boolean;
+  originalDesign?: boolean;
 }
 const hex = /^#[0-9a-f]{6}$/i;
 export function parseBrief(value: unknown): Brief | null {
@@ -37,6 +38,8 @@ export function parseBrief(value: unknown): Brief | null {
     !["ar", "en"].includes(v.language) ||
     typeof v.illustration !== "boolean" ||
     (v.localOnly !== undefined && typeof v.localOnly !== "boolean") ||
+    (v.originalDesign !== undefined && typeof v.originalDesign !== "boolean") ||
+    (v.localOnly && v.originalDesign) ||
     (v.localOnly && v.illustration) ||
     !Array.isArray(v.refs) ||
     v.refs.length > 5
@@ -90,7 +93,7 @@ const instructions = [
   "Art direct the card: motif garden (Najdi engraving), petals (botanical), arch (geometric), weave (textile), ribbon (engagement bow and rings), scholar (graduation cap and olive branches), or plain (typographic). Use the requested palette, composition, and font. For motifs the host excludes, choose another. paper, ink and accent must each be a six-digit hex colour prefixed with #. ink must contrast with paper.",
   "Use the first designated palette and composition references as constraints. layout puts art at ground (foot) or crown (head). font is classic or modern.",
 ].join("\n");
-export async function designInvitation(brief: Brief) {
+export async function designInvitation(brief: Brief, signal?: AbortSignal) {
   const remote = Boolean(
     !brief.localOnly && process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL_ID,
   );
@@ -149,7 +152,7 @@ export async function designInvitation(brief: Brief) {
       type: "json_schema",
       json_schema: { name: "invitation", strict: true, schema },
     },
-  });
+  }, { signal });
   const latencyMs = Math.max(1, Math.round(performance.now() - start));
   const obj = JSON.parse(result.choices?.[0]?.message?.content ?? "null");
   if (
@@ -199,7 +202,7 @@ export async function designInvitation(brief: Brief) {
   };
   return { facts, design, proof };
 }
-export async function createIllustration(brief: Brief, design: Design) {
+export async function createIllustration(brief: Brief, design: Design, signal?: AbortSignal) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw Error("art_unconfigured");
   const params = {
@@ -213,11 +216,14 @@ export async function createIllustration(brief: Brief, design: Design) {
       "Use these design colours: " +
         [design.paper, design.ink, design.accent].join(", ") +
         ".",
-      "Concentrate the illustration in the " +
-        (design.layout === "ground" ? "bottom" : "top") +
-        " third. Leave an uncluttered flat " +
-        design.paper +
-        " field behind all future type. Flat artwork only; absolutely no letters, names, numerals, watermarks, logos or mockup.",
+      design.composition
+        ? "Create a coherent full-page background around these reserved editable text boxes on a 540 by 960 layout: " +
+          JSON.stringify(design.composition.text) +
+          ". Keep those rectangles flat, uncluttered and readable in " + design.paper + "."
+        : "Concentrate the illustration in the " +
+          (design.layout === "ground" ? "bottom" : "top") +
+          " third. Leave an uncluttered flat " + design.paper + " field behind all future type.",
+      "Flat artwork only; absolutely no letters, names, numerals, watermarks, logos or mockup.",
       ...brief.refs.map(
         (r, i) =>
           "Reference " + (i + 1) + ": carry over " + r.focus + ". " + r.note,
@@ -246,7 +252,7 @@ export async function createIllustration(brief: Brief, design: Design) {
   const response = await fetch(
     "https://api.openai.com/v1/images/" +
       (brief.refs.length ? "edits" : "generations"),
-    { method: "POST", headers, body, signal: AbortSignal.timeout(180000) },
+    { method: "POST", headers, body, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(180000)]) : AbortSignal.timeout(180000) },
   );
   if (!response.ok) throw Error("art");
   const item = (await response.json()).data?.[0]?.b64_json;

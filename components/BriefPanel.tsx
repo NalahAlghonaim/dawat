@@ -7,6 +7,7 @@ export interface Services {
   localAvailable: boolean;
   vision: boolean;
   illustration: boolean;
+  designer: boolean;
 }
 export function BriefPanel({
   draft,
@@ -16,6 +17,8 @@ export function BriefPanel({
   setLocalOnly,
   illustration,
   setIllustration,
+  originalDesign,
+  setOriginalDesign,
   generate,
   busy,
 }: {
@@ -26,6 +29,8 @@ export function BriefPanel({
   setLocalOnly: (v: boolean) => void;
   illustration: boolean;
   setIllustration: (v: boolean) => void;
+  originalDesign: boolean;
+  setOriginalDesign: (v: boolean) => void;
   generate: () => void;
   busy: boolean;
 }) {
@@ -194,6 +199,13 @@ export function BriefPanel({
           {t("استخدام النموذج المحلي على جهازي", "Use the on-device model")}
         </label>
       )}
+      {!localOnly && services.designer && (
+        <label className="check-label">
+          <input type="checkbox" checked={originalDesign} disabled={busy}
+            onChange={event => setOriginalDesign(event.target.checked)} />
+          {t("تكوين ورسوم أصلية عبر Claude", "Original layout and vector artwork with Claude")}
+        </label>
+      )}
       {!localOnly && services.illustration && (
         <label className="check-label">
           <input
@@ -222,6 +234,7 @@ export function BriefPanel({
           {services.provider === "local" || localOnly
             ? t("النموذج على جهازك", "On-device model")
             : "Nebius Token Factory"}
+          {!localOnly && originalDesign && " + Claude"}
         </span>
       </div>
       {!localOnly && services.provider === "nebius" && (
@@ -236,6 +249,12 @@ export function BriefPanel({
               " Reference previews are also sent.",
             )}
         </small>
+      )}
+      {!localOnly && originalDesign && (
+        <small>{t(
+          "يُرسل الوصف وصور المراجع إلى Claude لتصميم تكوين جديد. يستخدم رصيد API.",
+          "Your brief and reference images go to Claude for an original design using API credit.",
+        )}</small>
       )}
       {!localOnly && illustration && (
         <small>
