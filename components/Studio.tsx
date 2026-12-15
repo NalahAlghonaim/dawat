@@ -453,8 +453,8 @@ export default function Home() {
         {busy === "export" ? (draft.format === "video" ? percent + "%" : t("نجهّز…", "Preparing…")) : t("حمّلوا الدعوة", "Download invitation")}
       </button>
       <small>{draft.format === "image" ? "PNG · 1080 × 1920" : draft.format === "video" ? t("فيديو عمودي ١٠٨٠ × ١٩٢٠ مع الحركة والموسيقى", "Portrait MP4 with motion and music") : t("صفحة فيها الظرف والحركة والموقع والتقويم والرد", "A page with the envelope, motion, map, calendar and RSVP")}</small>
-      {ready && !busy && <a className="guest-management" href={"/account?lang=" + draft.ui}>
-        <Icon name="send" size={16} />{t("أرسلوها لكل ضيف باسمه", "Send it to each guest by name")}
+      {ready && !busy && <a className="guest-management" href={"/account?send=1&lang=" + draft.ui}>
+        <Icon name="send" size={16} />{t("احفظوها وأرسلوها لكل ضيف باسمه", "Save it and send to each guest by name")}
       </a>}
     </fieldset>
     {message && <p className="notice" role="status">{message}</p>}

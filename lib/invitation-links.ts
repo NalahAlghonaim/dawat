@@ -22,7 +22,8 @@ export function signInDestination(search: string, language: Language) {
     const rsvp = parts.length === 3 && parts[1] === "rsvp" && validInvitationId(parts[2]);
     if (!rsvp && target.pathname !== "/account") return fallback;
     const lang = target.searchParams.get("lang");
-    return target.pathname + "?lang=" + (lang === "ar" || lang === "en" ? lang : language);
+    const send = target.pathname === "/account" && target.searchParams.get("send") === "1" ? "&send=1" : "";
+    return target.pathname + "?lang=" + (lang === "ar" || lang === "en" ? lang : language) + send;
   } catch {
     return fallback;
   }

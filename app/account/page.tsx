@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { supabase } from "../../lib/supabase/browser";
 import { loadDraft, saveDraft } from "../../lib/drafts";
 import { packCloudDraft, unpackCloudDraft } from "../../lib/cloud-draft";
@@ -40,6 +40,11 @@ export default function Account() {
   const [message, setMessage] = useState("");
   const [copied, setCopied] = useState("");
   const [loadError, setLoadError] = useState(false);
+  // The studio's "save and send" link lands here with send=1: save the device draft and open its guest list.
+  const [sendRequested, setSendRequested] = useState(false);
+  const [focus, setFocus] = useState("");
+  const autoSaved = useRef(false);
+  useEffect(() => { setSendRequested(new URLSearchParams(location.search).get("send") === "1"); }, []);
   useEffect(() => {
     let alive = true;
     async function read() {
@@ -71,33 +76,62 @@ export default function Account() {
     setBusy(true); setMessage("");
     try { await run(); }
     catch (error) {
-      if (error instanceof Error && error.message === "draft-size") {
+      console.error(error);
+      const code = error && typeof error === "object" && "code" in error ? String(error.code ?? "") : "";
+      const text = error && typeof error === "object" && "message" in error ? String(error.message ?? "") : "";
+      if (code === "PGRST301" || code === "42501" || /jwt|expired|not authenticated/i.test(text)) {
+        setMessage(t("انتهت جلستكم. سجّلوا دخولكم من جديد وجرّبوا مرة ثانية.", "Your session has ended. Sign in again and try once more."));
+      } else if (error instanceof Error && error.message === "draft-size") {
         setMessage(t("المسودة كبيرة على الحساب. خففوا الصور أو اختاروا مقطع من المكتبة. نسختك على الجهاز محفوظة.", "This draft exceeds the account size limit. Remove a reference or choose library audio. Your device copy is still available."));
       } else if (error instanceof Error && error.message === "page-size") {
         setMessage(t("الدعوة أكبر من حد النشر. اختاروا تصميم أخف أو حمّلوا الصفحة من الاستوديو.", "This invitation exceeds the sharing size limit. Use lighter artwork or export the guest page from the studio."));
-      } else setMessage(t("ما ضبط الطلب. تأكدوا من النت وجرّبوا مرة ثانية.", "Could not complete this action. Check your connection and try again."));
+      } else setMessage(t("ما ضبط الطلب. تأكدوا من النت وجرّبوا مرة ثانية.", "Could not complete this action. Check your connection and try again.") + (code ? " (" + code + ")" : ""));
     } finally { setBusy(false); }
   }
-  async function saveCurrent(asNew = false) {
+  async function saveCurrent(asNew = false): Promise<string> {
     const draft = await loadDraft();
-    if (!draft) { setMessage(t("صمّم دعوة أولًا في الاستوديو.", "Create an invitation in the studio first.")); return; }
+    if (!draft) { setMessage(t("صمّموا دعوة أولًا في الاستوديو.", "Create an invitation in the studio first.")); return ""; }
     const inv = draft.invitation;
     const title = [inv.facts.title, inv.facts.names].filter(Boolean).join(" · ") || (inv.language === "ar" ? "دعوة" : "Invitation");
     const payload = await packCloudDraft(draft);
+    let id = "";
     if (!asNew && draft.cloudId && draft.cloudOwner === host!.id) {
       const result = await supabase()!.from("invitation_drafts").update({ payload })
-        .eq("invitation_id", draft.cloudId).eq("host_id", host!.id).select("invitation_id").single();
+        .eq("invitation_id", draft.cloudId).eq("host_id", host!.id).select("invitation_id");
       if (result.error) throw result.error;
-    } else {
+      // If that saved copy was deleted, the draft is saved again as a new invitation below.
+      if (result.data.length) id = draft.cloudId;
+    }
+    if (!id) {
       const result = await supabase()!.rpc("save_invitation", {
         p_title: title.slice(0, 200), p_language: inv.language, p_html: "", p_draft: payload,
       });
       if (result.error) throw result.error;
-      await saveDraft({ ...draft, cloudId: result.data, cloudOwner: host!.id });
+      id = String(result.data);
+      await saveDraft({ ...draft, cloudId: id, cloudOwner: host!.id });
     }
     setSearch(""); setFilter("all"); setPage(0); refresh();
-    setMessage(t("انحفظت المسودة. عشان يتحدّث الرابط عند ضيوفك، اضغطوا «تحديث الدعوة المنشورة».", "Draft changes saved. Use Update live invitation to refresh an active link."));
+    setMessage(t("انحفظت المسودة. عشان يتحدّث الرابط عند ضيوفكم، اضغطوا «تحديث الدعوة المنشورة».", "Draft changes saved. Use Update live invitation to refresh an active link."));
+    return id;
   }
+  useEffect(() => {
+    if (!sendRequested || !loaded || !host || autoSaved.current) return;
+    autoSaved.current = true;
+    const url = new URL(location.href);
+    url.searchParams.delete("send");
+    history.replaceState(history.state, "", url);
+    void action(async () => {
+      const id = await saveCurrent();
+      if (!id) return;
+      setOpen(id); setFocus(id);
+      setMessage(t("انحفظت دعوتكم. أضيفوا ضيوفكم تحت وأرسلوا لهم.", "Your invitation is saved. Add your guests below and send it."));
+    });
+  }, [sendRequested, loaded, host]);
+  useEffect(() => {
+    if (!focus || !events.some(event => event.id === focus)) return;
+    document.getElementById("event-" + focus)?.closest("section")?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    setFocus("");
+  }, [events, focus]);
   async function storedDraft(id: string) {
     const result = await supabase()!.from("invitation_drafts").select("payload").eq("invitation_id", id).single();
     if (result.error) throw result.error;
@@ -131,9 +165,9 @@ export default function Account() {
     </div>
     {host && <section className="host-draft-bar" aria-label={t("مسودة الاستوديو", "Studio draft")}>
       <div><strong>{t("مسودتك في الاستوديو", "Your studio draft")}</strong><p>{t("احفظوا أحدث تعديلاتك في حسابك قبل المشاركة.", "Save your latest edits to your account before sharing.")}</p></div>
-      <button className="primary" disabled={busy} onClick={() => action(() => saveCurrent())}>{t("حفظ المسودة", "Save draft")}</button>
+      <button className="primary" disabled={busy} onClick={() => action(async () => { await saveCurrent(); })}>{t("حفظ المسودة", "Save draft")}</button>
       <details className="host-menu"><summary>{t("خيارات", "Options")}</summary><div>
-        <button disabled={busy} onClick={() => action(() => saveCurrent(true))}>{t("حفظ كدعوة جديدة", "Save as new invitation")}</button>
+        <button disabled={busy} onClick={() => action(async () => { await saveCurrent(true); })}>{t("حفظ كدعوة جديدة", "Save as new invitation")}</button>
         <button disabled={busy} onClick={() => action(async () => {
           const { error } = await supabase()!.auth.signOut();
           if (error) throw error;
@@ -156,7 +190,7 @@ export default function Account() {
       : !host ? <section className="account-card host-empty">
         <h2>{t("كل دعواتك في مكان واحد", "A home for your invitations")}</h2>
         <p>{t("احفظوا تصاميمك وشاركوا الروابط وتابعوا ردود ضيوفك.", "Save designs, share guest links, and keep track of replies.")}</p>
-        <a className="primary" href={"/sign-in?lang=" + language}>{t("دخول أو إنشاء حساب", "Sign in or create an account")}</a>
+        <a className="primary" href={"/sign-in?lang=" + language + (sendRequested ? "&next=" + encodeURIComponent("/account?send=1&lang=" + language) : "")}>{t("دخول أو إنشاء حساب", "Sign in or create an account")}</a>
         {!supabase() && <p>{t("الحسابات مو جاهزة الحين.", "Accounts are awaiting connection.")}</p>}
       </section> : <>
       <p className="host-result-count" role="status">{total.toLocaleString(language === "ar" ? "ar-SA" : "en")} {t("دعوة", total === 1 ? "invitation" : "invitations")}</p>
