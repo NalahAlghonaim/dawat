@@ -4,7 +4,6 @@ const security = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Frame-Options", value: "SAMEORIGIN" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()" },
 ];
 
@@ -16,6 +15,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: security },
+      // Other sites, such as a hackathon feedback page, may show Dawat in a frame. Signed-in pages may not.
+      ...["/account", "/guests", "/sign-in"].map(source => ({ source, headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] })),
       // Guest letters run in a sandbox with no origin, so their fonts need CORS.
       { source: "/fonts/:path*", headers: [
         { key: "Access-Control-Allow-Origin", value: "*" },
