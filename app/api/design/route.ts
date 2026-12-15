@@ -4,6 +4,7 @@ import {
   createIllustration,
 } from "../../../lib/generation";
 import { designWithClaude } from "../../../lib/claude-design";
+import { designScene } from "../../../lib/scene-ai";
 import type { VisualArtifact } from "../../../lib/artifacts";
 import { requestDatabase } from "../../../lib/supabase/server";
 export const maxDuration = 300;
@@ -21,7 +22,7 @@ function services() {
   const nebius = Boolean(process.env.NEBIUS_API_KEY && process.env.NEBIUS_MODEL_ID);
   const provider = process.env.DAWAT_GENERATION_PROVIDER === "nebius" && nebius
     ? "nebius" : designer ? "claude" : null;
-  return { designer, nebius, provider };
+  return { designer, nebius, provider, limitsEnabled: process.env.DAWAT_GENERATION_LIMITS_ENABLED !== "false" };
 }
 export async function GET() {
   const cloud = services();
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
     return json({ error: "input" }, 400);
   }
   if (!input) return json({ error: "input" }, 400);
-  if (input.illustration && !process.env.OPENAI_API_KEY)
+  if (input.illustration && !process.env.OPENAI_API_KEY && process.env.DAWAT_LEGACY_DESIGNER === "true")
     return json({ error: "art_unconfigured" }, 503);
   const cloud = services();
   const provider = input.localOnly ? "local" : input.sponsor ? "nebius" : cloud.provider ?? "local";
@@ -91,18 +92,34 @@ export async function POST(req: Request) {
     const { data: { user }, error } = await database.auth.getUser(req.headers.get("authorization")!.slice(7));
     if (error || !user || user.is_anonymous || !user.email_confirmed_at)
       return json({ error: "sign_in" }, 401);
-    const reservation = await database.rpc("reserve_generation", { p_request: requestId, p_images: 0 });
-    if (reservation.error) return json({
-      error: /quota|daily_budget/.test(reservation.error.message) ? "quota" : "release_setup",
-    }, /quota|daily_budget/.test(reservation.error.message) ? 429 : 503);
-    allowance = reservation.data;
+    if (cloud.limitsEnabled) {
+      const reservation = await database.rpc("reserve_generation", { p_request: requestId, p_images: 0 });
+      if (reservation.error) return json({
+        error: /quota|daily_budget/.test(reservation.error.message) ? "quota" : "release_setup",
+      }, /quota|daily_budget/.test(reservation.error.message) ? 429 : 503);
+      allowance = reservation.data;
+    }
   }
   try {
     const signal = AbortSignal.any([req.signal, AbortSignal.timeout(275000)]);
+    if (provider === "claude" && process.env.DAWAT_LEGACY_DESIGNER !== "true") {
+      // Library designer: Claude reads the brief and inspiration and builds an editable scene from Dawat's own pieces.
+      const result = await designScene(input, signal);
+      return json({
+        scene: result.scene,
+        facts: result.facts,
+        musicTrack: result.musicTrack,
+        proof: null,
+        designProof: result.usage,
+        allowance,
+        warning: null,
+        motionWarning: false,
+      });
+    }
     const generated = provider === "claude"
       ? await designWithClaude(input, signal)
-      : { ...await designInvitation({ ...input, localOnly: provider === "local" }, signal), designProof: null, artifacts: [] as VisualArtifact[], opening: undefined, musicTrack: undefined, videoSeconds: undefined };
-    const { design, facts, proof, designProof, artifacts, opening, musicTrack, videoSeconds } = generated;
+      : { ...await designInvitation({ ...input, localOnly: provider === "local" }, signal), designProof: null, artifacts: [] as VisualArtifact[], generatePaper: input.illustration, opening: undefined, musicTrack: undefined, videoSeconds: undefined };
+    const { design, facts, proof, designProof, artifacts, generatePaper, opening, musicTrack, videoSeconds } = generated;
     let artwork = null;
     let foreground: string | undefined;
     let warning: "art" | null = null;
@@ -110,16 +127,25 @@ export async function POST(req: Request) {
     let artStatus: number | null = null;
     if (input.illustration) {
       try {
-        const images = 1 + artifacts.filter(artifact => artifact.kind === "image").length;
-        const budget = await database!.rpc("reserve_images", { p_request: requestId, p_images: images });
-        if (budget.error) throw Error("image_quota");
-        if (allowance) allowance.imagesRemaining -= images;
-        artwork = await createIllustration(input, design, signal);
-        for (const artifact of artifacts) {
-          if (artifact.kind !== "image") continue;
-          try {
-            artifact.image = await createIllustration(input, design, signal, "foreground", artifact);
-          } catch { artifact.hidden = true; motionWarning = true; }
+        const imageArtifacts = artifacts.filter(artifact => artifact.kind === "image");
+        const images = (generatePaper ? 1 : 0) + imageArtifacts.length;
+        if (cloud.limitsEnabled && images > 0) {
+          const budget = await database!.rpc("reserve_images", { p_request: requestId, p_images: images });
+          if (budget.error) throw Error("image_quota");
+          if (allowance) allowance.imagesRemaining -= images;
+        }
+        const jobs: (() => Promise<void>)[] = [
+          ...(generatePaper ? [async () => {
+            try { artwork = await createIllustration(input, design, signal); }
+            catch { warning = "art"; }
+          }] : []),
+          ...imageArtifacts.map(artifact => async () => {
+            try { artifact.image = await createIllustration(input, design, signal, "foreground", artifact); }
+            catch { artifact.hidden = true; motionWarning = true; }
+          }),
+        ];
+        for (let index = 0; index < jobs.length; index += 2) {
+          await Promise.all(jobs.slice(index, index + 2).map(job => job()));
         }
       } catch (error) {
         warning = "art";
@@ -142,6 +168,14 @@ export async function POST(req: Request) {
   } catch (error) {
     const upstream = error && typeof error === "object" && "status" in error
       && typeof error.status === "number" ? error.status : undefined;
-    return json({ error: upstream === 402 ? "billing" : "generation", upstream }, 503);
+    const reason = error instanceof Error ? error.message : "generation";
+    const known = ["billing", "provider_credentials", "provider_model", "provider_request", "provider_unavailable", "busy", "design_truncated", "design_incomplete"];
+    const code = upstream === 402 ? "billing" : known.includes(reason) ? reason : "generation";
+    const validation = ["schema", "artifact", "artifact_limit", "design_style", "design_music", "composition", "composition_overlap", "composition_fields", "art_direction", "designer_usage"];
+    const diagnostic = validation.includes(reason) ? reason
+      : error && typeof error === "object" && "diagnostic" in error && typeof error.diagnostic === "string" ? error.diagnostic : undefined;
+    const providerMessage = error && typeof error === "object" && "providerMessage" in error && typeof error.providerMessage === "string" ? error.providerMessage : undefined;
+    console.error("Design request failed", { provider, code, upstream, diagnostic, providerMessage });
+    return json({ error: code, upstream, ...(process.env.NODE_ENV === "development" ? { diagnostic, detail: providerMessage } : {}) }, 503);
   }
 }

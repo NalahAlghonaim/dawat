@@ -4,6 +4,7 @@ import type { Draft, GuestTone, Reference } from "../lib/invitation";
 import { TonePicker } from "./TonePicker";
 import { Icon } from "./Icon";
 export interface Services {
+  limitsEnabled?: boolean;
   provider: "claude" | "local" | "nebius" | "unavailable";
   nebius: boolean;
   localAvailable: boolean;
@@ -51,7 +52,7 @@ export function BriefPanel({
     if (!files?.length) return;
     setErr("");
     if (files.length + draft.references.length > 5) {
-      setErr(t("الحد خمس صور.", "Choose up to five images."));
+      setErr(t("خمس صور بالكثير.", "Up to five images."));
       return;
     }
     setUploading(true);
@@ -62,7 +63,7 @@ export function BriefPanel({
     } catch {
       setErr(
         t(
-          "اختاري صورة JPG أو PNG أو WebP سليمة، حتى ٨ م.ب.",
+          "اختاروا صورة JPG أو PNG أو WebP سليمة، حتى ٨ م.ب.",
           "Choose a valid JPG, PNG or WebP up to 8 MB.",
         ),
       );
@@ -126,8 +127,8 @@ export function BriefPanel({
         <span>
           <b>
             {uploading
-              ? t("جارٍ تجهيز الصور…", "Reading images…")
-              : t("أضيفي صور تلهمك", "Add images that inspire you")}
+              ? t("نجهّز الصور…", "Reading images…")
+              : t("أضيفوا صور تلهمك", "Add images that inspire you")}
           </b>
           <small>{t("حتى ٥ صور", "Up to 5 images")} · JPG, PNG, WebP</small>
         </span>
@@ -150,22 +151,22 @@ export function BriefPanel({
                 }
               >
                 <option value="palette">
-                  {t("خذي الألوان", "Use the colours")}
+                  {t("خذوا الألوان", "Use the colours")}
                 </option>
                 <option value="composition">
-                  {t("خذي التكوين", "Use the composition")}
+                  {t("خذوا التكوين", "Use the composition")}
                 </option>
                 <option value="artwork">
-                  {t("استخدمي رسمتي كما هي", "Use my own artwork")}
+                  {t("استخدموا رسمتي كما هي", "Use my own artwork")}
                 </option>
                 <option value="mood">
-                  {t("استلهمي الأجواء", "Use the mood")}
+                  {t("استلهموا الأجواء", "Use the mood")}
                 </option>
               </select>
               {r.focus === "artwork" && (
                 <small>
                   {t(
-                    "اختاري هذا لرسم تملكين حق استخدامه.",
+                    "اختاروها إذا الرسمة لك أو مسموح لك تستخدمونها.",
                     "Choose this for artwork you own or can reuse.",
                   )}
                 </small>
@@ -207,48 +208,30 @@ export function BriefPanel({
         <label className="check-label">
           <input type="checkbox" checked={localOnly}
             onChange={event => setLocalOnly(event.target.checked)} />
-          {t("تصميم خاص على هذا الجهاز", "Design privately on this device")}
+          {t("صمّموا على جهازك بس", "Design privately on this device")}
         </label>
       )}
-      {!localOnly && services.illustration && (
-        <div className="art-options">
-          <label className="check-label">
-            <input type="checkbox" checked={illustration}
-              onChange={event => setIllustration(event.target.checked)} />
-            <span>
-              {t("إضافة رسم خاص", "Add a custom illustration")}
-              <small>{t("توليد صورة إضافية من وصفك ومراجعك.", "Generate paper artwork from your brief and references. Additional image layers are optional.")}</small>
-            </span>
-          </label>
-          {illustration && !sponsor && services.provider === "claude" && (
-            <label className="check-label">
-              <input type="checkbox" checked={animateArtwork}
-                onChange={event => setAnimateArtwork(event.target.checked)} />
-              {t("السماح بطبقات صور إضافية · حتى خمس صور إجمالًا", "Allow additional image layers · up to five images total")}
-            </label>
-          )}
-        </div>
-      )}
-      <p className="generation-budget">{t("التوليد يحتاج حسابًا مؤكّدًا. الحد اليومي ١٠ تصاميم و٥ صور للحساب. تستهلك المحاولات الفاشلة الحصة المحجوزة.", "Generation requires a confirmed account. Daily allowance is 10 designs and 5 images per account. Failed attempts use their reserved allowance.")} <a href={"/sign-in?lang=" + draft.ui}>{t("دخول", "Sign in")}</a></p>
+      <p className="generation-budget">{t("التصميم من الوصف يحتاج حساب.", "Designing from a brief needs an account.")} <a href={"/sign-in?lang=" + draft.ui}>{t("سجّلوا دخولك", "Sign in")}</a></p>
+      <p className="generation-replace-note">{t("التصميم الجديد ياخذ مكان مسودتك الحالية، وبنسألك قبل.", "A new design replaces your current draft. We’ll check with you first.")}</p>
       <div className="generate-row">
         <button className="primary"
           disabled={busy || uploading || draft.brief.trim().length < 4 || (sponsor ? !services.nebius : services.provider === "unavailable")}
           onClick={generate}>
           <Icon name="pen" />
-          {busy ? t("جارٍ تصميم الدعوة…", "Designing invitation…") : t("تصميم دعوتي", "Generate invitation")}
+          {busy ? t("نصمم دعوتك…", "Designing…") : t("صمّموا دعوتي", "Design my invitation")}
         </button>
         {sponsor && <span className="provider" dir="ltr">Nebius Token Factory</span>}
       </div>
       {(sponsor ? !services.nebius : services.provider === "unavailable") && (
-        <small>{t("يمكنك البدء من القوالب حتى يتاح التوليد.", "You can start from a template while generation is unavailable.")}</small>
+        <small>{t("تقدرون تبدون من قالب أو ترفعون دعوتك.", "Start from a template or upload your own card for now.")}</small>
       )}
       {!localOnly && services.provider !== "local" && (sponsor ? services.nebius : services.provider !== "unavailable") && (
         <details className="processing-info">
-          <summary>{t("كيف يُستخدم وصفي؟", "How is my brief used?")}</summary>
+          <summary>{t("وين يروح وصفي؟", "Where does my brief go?")}</summary>
           <p>{sponsor || services.provider === "nebius"
-            ? t("يستخدم Nebius وصفك وتفضيلات المراجع لتوليد الدعوة.", "Nebius uses your brief and reference preferences to generate the invitation.")
-            : t("يستخدم Claude الوصف وصور المراجع لصياغة النص وترتيب عناصر الدعوة.", "Claude uses your brief and reference previews to write and lay out the invitation.")}</p>
-          {illustration && <p>{t("تستخدم OpenAI الوصف وصور المراجع عند تفعيل الرسم الخاص.", "OpenAI receives the brief and reference previews when custom illustration is selected.")}</p>}
+            ? t("نرسل وصفك وتفضيلات صورك لخدمة Nebius عشان تكتب الدعوة.", "Nebius uses your brief and reference preferences to generate the invitation.")
+            : t("نرسل وصفك ونسخة مصغّرة من صورك لخدمة Claude عشان تكتب النص وترتب التصميم. ما نستخدمها لشي ثاني.", "Claude uses your brief and reference previews to write and lay out the invitation.")}</p>
+          {services.illustration && <p>{t("وبعدها نرسل خطة التصميم وصوركم لخدمة OpenAI عشان ترسم الخلفية.", "Then the design plan and your images go to OpenAI to paint the artwork.")}</p>}
         </details>
       )}
     </div>

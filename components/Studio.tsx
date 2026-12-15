@@ -1,0 +1,521 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import {
+  initialDraft,
+  templates,
+  templateSample,
+  videoSeconds,
+  validDate,
+  type Draft,
+  type Format,
+  type Language,
+  type GuestTone,
+  type Invitation,
+} from "../lib/invitation";
+import { loadDraft, saveDraft } from "../lib/drafts";
+import { modelReference } from "../lib/references";
+import { makeLayers } from "../lib/render";
+import { guestPage, mp4, png, saveFile } from "../lib/export";
+import { BriefPanel, type Services } from "../components/BriefPanel";
+import { guestSoundtrack } from "../lib/sound";
+import { ReplaceDraftDialog } from "./ReplaceDraftDialog";
+import { SiteHeader, SiteFooter } from "../components/SiteChrome";
+import { VideoSettings } from "../components/VideoSettings";
+import { NebiusModelBadge } from "../components/NebiusModelBadge";
+import { ClaudeDesignDetails } from "../components/ClaudeDesignDetails";
+import { SceneEditor } from "./scene/SceneEditor";
+import { legacyToScene, templateScene } from "../lib/scene-templates";
+import { parseScene } from "../lib/scene";
+import { Icon, type IconName } from "../components/Icon";
+import { supabase } from "../lib/supabase/browser";
+import { useInitialLanguage } from "../components/LanguageContext";
+type Tab = "brief" | "templates" | "own" | "text";
+// Every draft is edited as a scene. Older drafts and samples are converted once.
+function withScene(d: Draft): Draft {
+  if (d.invitation.scene) return d;
+  const scene = d.sample ? templateScene("minimal") ?? legacyToScene(d.invitation) : legacyToScene(d.invitation);
+  return { ...d, invitation: { ...d.invitation, scene } };
+}
+export default function Home() {
+  const initialLanguage = useInitialLanguage();
+  const [draft, setDraft] = useState(() => {
+    const draft = initialDraft();
+    draft.ui = initialLanguage;
+    draft.invitation.language = initialLanguage;
+    draft.invitation.facts = templateSample(draft.template, initialLanguage);
+    return withScene(draft);
+  }),
+    [tab, setTab] = useState<Tab>("brief"),
+    [ready, setReady] = useState(false),
+    [reading, setReading] = useState(false);
+  const storageReadable = useRef(false);
+  const [saved, setSaved] = useState(""),
+    [busy, setBusy] = useState<"design" | "export" | "audio" | null>(null),
+    [message, setMessage] = useState(""),
+    [percent, setPercent] = useState(0);
+  const [services, setServices] = useState<Services>({
+      provider: "unavailable",
+      nebius: false,
+      localAvailable: false,
+      vision: false,
+      illustration: false,
+      designer: false,
+    }),
+    [illustration, setIllustration] = useState(false),
+    [localOnly, setLocalOnly] = useState(false),
+    [sponsor, setSponsor] = useState(false),
+    [animateArtwork, setAnimateArtwork] = useState(false),
+    [debug, setDebug] = useState(false);
+  const [result, setResult] = useState<{
+    shareFile: File | null;
+    name: string;
+    url: string;
+    format: Format;
+  } | null>(null);
+  const [loadingReferences, setLoadingReferences] = useState(false);
+  const [libraryOpen, setLibraryOpen] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const [editorTab, setEditorTab] = useState(0);
+  const ar = draft.ui === "ar",
+    t = (a: string, e: string) => (ar ? a : e);
+  useEffect(() => {
+    let alive = true;
+    const query = new URLSearchParams(location.search);
+    const chosen = query.get("lang");
+    const ui = chosen === "en" || chosen === "ar" ? chosen : null;
+    const initial = initialDraft();
+    if (ui) {
+      initial.ui = ui;
+      initial.invitation.language = ui;
+      initial.invitation.facts = templateSample(initial.template, ui);
+      setDraft(withScene(initial));
+    }
+    setSponsor(query.get("engine") === "nebius");
+    setDebug(query.get("debug") === "1");
+    const showOpening = setTimeout(() => setReading(true), 200);
+    loadDraft()
+      .then(d => {
+        if (!alive) return;
+        storageReadable.current = true;
+        if (d) {
+          const chosenUi = ui ?? initialLanguage;
+          // A saved sample should follow the interface language, so Arabic visitors never see an English sample.
+          setDraft(withScene(d.sample && d.invitation.language !== chosenUi
+            ? { ...d, ui: chosenUi, invitation: { ...d.invitation, language: chosenUi, facts: templateSample(d.template, chosenUi, d.tone) } }
+            : { ...d, ui: chosenUi }));
+        }
+      })
+      .catch(() => {
+        if (alive) setSaved("error");
+      })
+      .finally(() => {
+        clearTimeout(showOpening);
+        if (alive) {
+          setReading(false);
+          setReady(true);
+        }
+      });
+    fetch("/api/design", { signal: AbortSignal.timeout(10000) })
+      .then(r => r.ok ? r.json() : Promise.reject())
+      .then(x => {
+        if (alive) {
+          setServices(x);
+          setIllustration(false);
+          setLocalOnly(x.provider === "local" && query.get("engine") !== "nebius");
+        }
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+      clearTimeout(showOpening);
+    };
+  }, []);
+  useEffect(() => {
+    document.documentElement.lang = ar ? "ar-SA" : "en";
+    document.documentElement.dir = ar ? "rtl" : "ltr";
+    if (ready) {
+      const url = new URL(location.href);
+      url.searchParams.set("lang", ar ? "ar" : "en");
+      history.replaceState(history.state, "", url);
+      document.cookie = "dawat-language=" + (ar ? "ar" : "en") + "; Path=/; Max-Age=31536000; SameSite=Lax" + (location.protocol === "https:" ? "; Secure" : "");
+    }
+  }, [ar, ready]);
+  useEffect(() => {
+    if (!ready || !storageReadable.current) return;
+    let active = true;
+    const showSaving = setTimeout(() => setSaved("saving"), 280);
+    saveDraft(draft)
+      .then(() => {
+        clearTimeout(showSaving);
+        if (active) setSaved("saved");
+      })
+      .catch(() => {
+        clearTimeout(showSaving);
+        if (active) setSaved("error");
+      });
+    return () => {
+      clearTimeout(showSaving);
+      active = false;
+    };
+  }, [ready, draft]);
+  useEffect(
+    () => () => {
+      if (result) URL.revokeObjectURL(result.url);
+    },
+    [result],
+  );
+  function update(patch: Partial<Draft>) {
+    setDraft((d) => ({ ...d, ...patch }));
+    setMessage("");
+    setResult(null);
+    setConfirmReplace(false);
+  }
+  const templateWording = draft.template !== null && draft.invitation.facts.wording ===
+    templateSample(draft.template, draft.invitation.language, draft.tone).wording;
+  function changeTone(tone: GuestTone) {
+    const invitation = draft.invitation;
+    update({
+      tone,
+      ...(templateWording ? { invitation: {
+        ...invitation, facts: { ...invitation.facts, wording: templateSample(draft.template, invitation.language, tone).wording },
+      } } : {}),
+    });
+  }
+  function change(invitation: Invitation) {
+    update({ invitation, sample: false });
+  }
+  function language(language: Language) {
+    update({
+      invitation: {
+        ...draft.invitation,
+        language,
+        facts: draft.sample
+          ? templateSample(draft.template, language, draft.tone)
+          : draft.invitation.facts,
+      },
+    });
+  }
+  function choose(key: string) {
+    const template = templates.find((a) => a.key === key)!;
+    update({
+      template: key,
+      proof: null,
+      designProof: null,
+      invitation: {
+        ...draft.invitation,
+        design: { ...template.design },
+        facts: draft.sample
+          ? templateSample(key, draft.invitation.language, draft.tone)
+          : draft.invitation.facts,
+        artwork: null,
+        artworkTransform: undefined,
+        artifacts: [],
+        foreground: undefined,
+        artworkMode: undefined,
+      },
+    });
+    setTab("text");
+  }
+  useEffect(() => {
+    const view = new URLSearchParams(location.search).get("view");
+    if (view === "templates") setTab("templates");
+    if (view === "own") setTab("own");
+  }, []);
+  function navigate(value: Tab, revealControls = false) {
+    if (busy) return;
+    setTab(value);
+    if (revealControls && matchMedia("(max-width: 820px)").matches) {
+      document.querySelector(".controls")?.scrollIntoView({ block: "start" });
+    }
+    setMessage("");
+    setConfirmReplace(false);
+  }
+  async function generate(replace = false) {
+    if (!replace) {
+      setConfirmReplace(true);
+      return;
+    }
+    setConfirmReplace(false);
+    setBusy("design");
+    if (matchMedia("(max-width: 820px)").matches) {
+      document.querySelector(".preview")?.scrollIntoView({
+        block: "start",
+        behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+      });
+    }
+    setMessage("");
+    setResult(null);
+    try {
+      const accessToken = (await supabase()?.auth.getSession())?.data.session?.access_token;
+      const response = await fetch("/api/design", {
+        method: "POST",
+        signal: AbortSignal.timeout(295000),
+        headers: { "Content-Type": "application/json", ...(accessToken ? { Authorization: "Bearer " + accessToken } : {}) },
+        body: JSON.stringify({
+          prompt: draft.brief,
+          language: draft.invitation.language,
+          format: draft.format,
+          refs: await Promise.all(draft.references.map(modelReference)),
+          tone: draft.tone ?? "plural",
+          localOnly,
+          ...(sponsor ? { sponsor: true } : {}),
+          illustration: !localOnly && illustration,
+          originalDesign: !sponsor && !localOnly && services.designer,
+          maxArtifacts: 3,
+          animateArtwork: !sponsor && !localOnly && illustration && services.provider === "claude" && animateArtwork,
+        }),
+      });
+      const data = await response.json();
+      if (!response.ok) throw Object.assign(Error(data.error), { diagnostic: data.diagnostic, detail: data.detail });
+      let invitation: Invitation;
+      if (data.scene) {
+        const images = Object.fromEntries(draft.references.map((r, i) => ["ref:" + (i + 1), r.image]));
+        const scene = parseScene(data.scene, images);
+        if (!scene) throw Error("generation");
+        scene.layers = scene.layers.filter(l => l.kind !== "photo" || !l.src.startsWith("ref:"));
+        if (scene.bg.photo?.startsWith("ref:")) scene.bg.photo = undefined;
+        invitation = { ...draft.invitation, language: draft.invitation.language, facts: { ...data.facts, rsvp: data.facts.rsvp || draft.invitation.facts.rsvp }, scene };
+      } else {
+        const legacy = { ...data.invitation, calendar: draft.invitation.calendar, timeZone: draft.invitation.timeZone } as Invitation;
+        invitation = { ...legacy, scene: legacyToScene(legacy) };
+      }
+      update({
+        invitation,
+        ...(draft.musicSelection !== "manual" && draft.soundtrack?.kind !== "upload" && data.musicTrack ? {
+          soundtrack: data.musicTrack === "silent" ? { kind: "silent" as const } : { kind: "library" as const, id: data.musicTrack },
+          ...(data.videoSeconds ? { videoSeconds: data.videoSeconds } : {}),
+        } : {}),
+        proof: data.proof,
+        designProof: data.designProof ?? null,
+        template: null,
+        cloudId: undefined,
+        cloudOwner: undefined,
+        sample: false,
+      });
+      const allowance = data.allowance ? t(
+        " باقي لك اليوم " + data.allowance.remaining + " تصاميم.",
+        " " + data.allowance.remaining + " designs left today.",
+      ) : "";
+      setMessage(
+        (data.motionWarning
+          ? t("دعوتك جاهزة، بس العنصر المتحرك ما ضبط. خلّيناه ثابت.", "The design is ready. Some image layers could not be generated and have been hidden.")
+          : data.warning
+          ? t(
+              "ما ضبطت الرسمة هالمرة، فجهّزنا لكم التصميم بالألوان والخطوط. تقدرون ترسمون الخلفية من جديد من «تخصيص».",
+              "The artwork didn't come through, so you have a colour and type layout. You can repaint it from Customise.",
+            )
+          : t(
+              "دعوتك جاهزة. راجعوا الأسماء والتفاصيل قبل التحميل.",
+              "Your draft is ready. Check the names and details before you download.",
+            )) + allowance,
+      );
+    } catch (e) {
+      const key = e instanceof Error ? e.message : "";
+      if (key === "sign_in") {
+        setMessage(t("سجّلوا دخولك عشان نصمم لك من وصفك. القوالب ورفع دعوتك متاحة بدون حساب.", "Sign in to design from a brief. Templates and uploading your own card work without an account."));
+        return;
+      }
+      if (key === "release_setup") {
+        setMessage(t("التصميم من الوصف متوقف شوي. جرّبوا قالب أو ارفعوا دعوتك.", "Designing from a brief is paused for now. Try a template or upload your own card."));
+        return;
+      }
+      if (key === "design_truncated" || key === "billing" || key.startsWith("provider_")) {
+        if (debug) console.warn("Design request failed", key, e);
+        setMessage(t("التصميم من الوصف متوقف شوي. جرّبوا قالب أو ارفعوا دعوتك.", "Designing from a brief isn't available right now. Try a template or upload your own card."));
+        return;
+      }
+      setMessage(
+        key === "quota"
+          ? t(
+              "خلصت تصاميم اليوم. ترجع لك بكرة.",
+              "You've used today's designs. More tomorrow.",
+            )
+          : key === "busy"
+            ? t(
+                "الضغط عالي الحين، جرّبوا بعد شوي.",
+                "It's busy right now. Try again in a moment.",
+              )
+            : t(
+                "ما ضبط التصميم هالمرة. جرّبوا مرة ثانية أو اختاروا قالب.",
+                "That design didn't come through. Try again or pick a template.",
+              ),
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+  async function exportInvite() {
+    const inv = draft.invitation,
+      f = inv.facts;
+    if (
+      (Boolean(f.date) && !validDate(f.date)) ||
+      (Boolean(f.time) && !/^([01]\d|2[0-3]):[0-5]\d$/.test(f.time)) ||
+      (Boolean(f.rsvp) && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.rsvp))
+    ) {
+      setTab("text");
+      setMessage(
+        t(
+          "راجعوا التاريخ والوقت والإيميل. اللي ما تعرفونه خلّيه فاضي.",
+          "Check the date, time and contact email. Unknown details can stay blank.",
+        ),
+      );
+      return;
+    }
+    if (
+      draft.format === "web" &&
+      f.rsvp &&
+      !/^[^\s@?,&#]+@[^\s@?,&#]+\.[^\s@?,&#]+$/.test(f.rsvp)
+    ) {
+      setTab("text");
+      setMessage(
+        t("راجعوا إيميل تأكيد الحضور.", "Check the RSVP email address."),
+      );
+      return;
+    }
+    setBusy("export");
+    setMessage("");
+    setPercent(0);
+    setResult(null);
+    try {
+      const layers = await makeLayers(inv);
+      const blob =
+        draft.format === "image"
+          ? await png(layers)
+          : draft.format === "video"
+            ? await mp4(
+                layers,
+                setPercent,
+                videoSeconds(draft.videoSeconds),
+                draft.soundtrack,
+              )
+            : guestPage(inv, layers, undefined, 0.93, await guestSoundtrack(draft.soundtrack, draft.videoSeconds));
+      const ext = { image: "png", video: "mp4", web: "html" }[draft.format];
+      const name =
+        (f.names.replace(/[^\p{L}\p{M}\p{N} -]/gu, "").trim() || "invitation") +
+        "." +
+        ext;
+      const file = new File([blob], name, { type: blob.type });
+      setResult({
+        shareFile: draft.format !== "web" && navigator.canShare?.({ files: [file] }) ? file : null,
+        name,
+        url: URL.createObjectURL(blob),
+        format: draft.format,
+      });
+      saveFile(blob, name);
+      setMessage(t("دعوتك جاهزة للإرسال.", "Your invitation is ready to send."));
+    } catch (e) {
+      setMessage(
+        e instanceof Error && e.message === "audio-codec"
+          ? t(
+              "المتصفح هذا ما يدعم الصوت. جرّبوا Chrome أو Safari، أو اختاروا بدون صوت.",
+              "This browser cannot encode the soundtrack. Try Chrome or Safari, or choose Silent.",
+            )
+          : e instanceof Error && e.message === "codec"
+            ? t(
+                "المتصفح هذا ما يطلّع فيديو. افتحوا الموقع من آخر نسخة Chrome أو Safari.",
+                "This browser cannot encode MP4. Open the studio in a current Chrome or Safari.",
+              )
+            : t(
+                "ما ضبط تجهيز الملف. مسودتك محفوظة، جرّبوا مرة ثانية.",
+                "Export failed. Your draft is available to retry.",
+              ),
+      );
+    } finally {
+      setBusy(null);
+    }
+  }
+  const title =
+    templates.find((v) => v.key === draft.template)?.[draft.ui] ??
+    (draft.invitation.artworkMode === "card" ? t("دعوتك", "Your own card") : t("تصميم من وصفك", "Designed from your brief"));
+  const formats: [Format, IconName, string, string][] = [
+    ["image", "photo", t("صورة", "Image"), "PNG"],
+    ["video", "video", t("فيديو", "Video"), "MP4"],
+    ["web", "web", t("صفحة تفاعلية", "Webpage"), "HTML"],
+  ];
+  const loading = reading ? t("نفتح مسودتكم…", "Opening your draft…")
+    : loadingReferences ? t("نقرأ صوركم…", "Reading your inspiration images…")
+    : busy === "design" ? t("نصمم دعوتكم من مكتبتنا…", "Designing your invitation from our library…")
+    : busy === "export" ? (draft.format === "video" ? t("نجهّز الفيديو… ", "Preparing the video… ") + percent + "%" : t("نجهّز الملف…", "Preparing your invitation file…"))
+    : busy === "audio" ? t("نقرأ الصوت…", "Reading your soundtrack…") : null;
+  const exporter = <div className="ed-export">
+    <fieldset className="export-panel" disabled={!!busy || !ready}>
+      <legend>{t("كيف تبون ترسلونها؟", "How will you send it?")}</legend>
+      <div className="formats">
+        {formats.map(([id, icon, label, ext]) => (
+          <label key={id} className={draft.format === id ? "chosen" : ""}>
+            <input type="radio" name="output" checked={draft.format === id} onChange={() => update({ format: id })} />
+            <Icon name={icon} size={20} /><b>{label}</b><span>{ext}</span>
+          </label>
+        ))}
+      </div>
+      <button className="download" onClick={() => void exportInvite()}>
+        <Icon name="download" size={17} />
+        {busy === "export" ? (draft.format === "video" ? percent + "%" : t("نجهّز…", "Preparing…")) : t("حمّلوا الدعوة", "Download invitation")}
+      </button>
+      <small>{draft.format === "image" ? "PNG · 1080 × 1920" : draft.format === "video" ? t("فيديو عمودي ١٠٨٠ × ١٩٢٠ مع الحركة والموسيقى", "Portrait MP4 with motion and music") : t("صفحة فيها الظرف والحركة والموقع والتقويم والرد", "A page with the envelope, motion, map, calendar and RSVP")}</small>
+      {ready && !busy && <a className="guest-management" href={"/account?lang=" + draft.ui}>
+        <Icon name="send" size={16} />{t("أرسلوها لكل ضيف باسمه", "Send it to each guest by name")}
+      </a>}
+    </fieldset>
+    {message && <p className="notice" role="status">{message}</p>}
+    {debug && draft.designProof && <ClaudeDesignDetails proof={draft.designProof} language={draft.ui} />}
+    {(sponsor || services.provider === "nebius") && draft.proof?.provider === "nebius" && <NebiusModelBadge proof={draft.proof} language={draft.ui} />}
+    {result && <div className="result">
+      {result.format === "video" && <video controls src={result.url} />}
+      {result.shareFile && <button type="button" className="primary" onClick={async () => {
+        const file = result.shareFile;
+        if (!file) return;
+        try { await navigator.share({ files: [file] }); }
+        catch (error) {
+          if (!(error instanceof DOMException && error.name === "AbortError"))
+            setMessage(t("ما ضبطت المشاركة. أرسلوا الملف اللي حمّلتوه.", "Sharing was unavailable. You can send the downloaded file."));
+        }
+      }}>{t("شاركوا الدعوة", "Share file")}</button>}
+      <a href={result.url} download={result.name}>{t("حمّلوها مرة ثانية", "Download file again")}</a>
+      {result.format === "web" && <a href={result.url} target="_blank" rel="noreferrer">{t("شوفوا صفحة الضيف", "Open guest page")}</a>}
+    </div>}
+  </div>;
+  const ai = <fieldset className="ai-panel" disabled={!!busy || !ready}>
+    <p className="panel-hint">{t("ارفعوا صور تعجبكم واكتبوا تفاصيل الحفل. نختار من مكتبتنا الألوان والخطوط والملصقات والحركة، وبعدها كل شي يتعدل.", "Add pictures you love and describe the event. We build it from our library of colours, type, stickers and motion, and you can change everything after.")}</p>
+    <label className="ctl"><span>{t("لغة الدعوة", "Invitation language")}</span>
+      <select value={draft.invitation.language} onChange={(e) => language(e.target.value as Language)}>
+        <option value="ar">العربية</option><option value="en">English</option>
+      </select>
+    </label>
+    <BriefPanel draft={draft} update={update} busy={busy === "design"} onLoadingChange={setLoadingReferences} onTone={changeTone}
+      generate={() => void generate()} services={services} localOnly={localOnly} setLocalOnly={setLocalOnly}
+      illustration={false} setIllustration={() => {}} sponsor={sponsor} animateArtwork={false} setAnimateArtwork={() => {}} />
+  </fieldset>;
+  const music = draft.format !== "image" ? <VideoSettings libraryOpen={libraryOpen} setLibraryOpen={setLibraryOpen} draft={draft} update={update}
+    reading={busy === "audio"} setReading={(active) => setBusy(active ? "audio" : null)} />
+    : <div className="panel-stack">
+      <p className="panel-hint">{t("الموسيقى تشتغل في الفيديو وصفحة الدعوة. الصورة تطلع بدون صوت.", "Music plays in the video and the invitation webpage. Images are silent.")}</p>
+      <button type="button" className="secondary-wide" onClick={() => update({ format: "web" })}>{t("خلّوها صفحة تفاعلية", "Send it as a webpage")}</button>
+      <button type="button" className="secondary-wide" onClick={() => update({ format: "video" })}>{t("خلّوها فيديو", "Send it as a video")}</button>
+    </div>;
+  return (
+    <>
+      <SiteHeader language={draft.ui} active={tab === "templates" ? "templates" : "studio"} disabled={!!busy || !ready}
+        onStudio={() => setEditorTab(n => n + 1)} onTemplates={() => navigate("templates", true)}
+        onLanguage={() => {
+          const ui = ar ? "en" : "ar";
+          update({ ui, ...(draft.sample ? { invitation: { ...draft.invitation, language: ui, facts: templateSample(draft.template, ui, draft.tone) } } : {}) });
+        }} />
+      {confirmReplace && <ReplaceDraftDialog language={draft.ui} cancel={() => setConfirmReplace(false)} confirm={() => void generate(true)} />}
+      <main className="studio-main editor-main" id="page-content">
+        <div className="intro">
+          <h1>{t("استوديو الدعوات", "Invitation studio")}</h1>
+          {saved && <small className="save-state" aria-live="polite">
+            <Icon name="save" size={15} />
+            {saved === "saved" ? t("محفوظة على جهازكم", "Saved on this device")
+              : saved === "error" ? t("ما قدرنا نحفظ على جهازكم. حمّلوا دعوتكم قبل ما تطلعون.", "Device storage unavailable. Download your invitation before leaving.")
+              : t("نحفظ…", "Saving…")}
+          </small>}
+        </div>
+        {draft.invitation.scene && <SceneEditor draft={draft} ui={draft.ui} onInvitation={change} ai={ai} music={music} exporter={exporter}
+          aiTab={editorTab} startTab={tab === "templates" ? "templates" : tab === "own" ? "photos" : undefined} loading={loading} />}
+      </main>
+      <SiteFooter language={draft.ui} />
+    </>
+  );
+}

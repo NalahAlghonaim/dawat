@@ -93,7 +93,7 @@ export function Templates({
       <h2>{ui === "ar" ? "مجموعة القوالب" : "Template collection"}</h2>
       <p className="help">
         {ui === "ar"
-          ? "اختاري التصميم، ثم عدّلي ألوانه وكلماته."
+          ? "اختاروا التصميم، ثم عدّلوا ألوانه وكلماته."
           : "Pick a design and edit its colours and wording."}
       </p>
       <div className="template-filters" role="group" aria-label={ui === "ar" ? "المناسبة" : "Occasion"}>
@@ -101,8 +101,8 @@ export function Templates({
       </div>
       {occasion === "personal" && <section className="personal-templates">
         <p>{ui === "ar" ? "قوالبك المحفوظة على هذا الجهاز." : "Your templates saved on this device."}</p>
-        {storageError && <p role="alert">{ui === "ar" ? "تعذّر فتح تخزين الجهاز." : "Device storage could not be opened."}</p>}
-        {!personal.length && !storageError && <p>{ui === "ar" ? "احفظي تصميمك كقالب من قسم التخصيص." : "Save a design as a template from Customise."}</p>}
+        {storageError && <p role="alert">{ui === "ar" ? "ما قدرنا نفتح قوالبك المحفوظة على جهازك." : "Device storage could not be opened."}</p>}
+        {!personal.length && !storageError && <p>{ui === "ar" ? "احفظوا تصميمك كقالب من قسم التخصيص." : "Save a design as a template from Customise."}</p>}
         {personal.map(template => <div className="personal-template" key={template.id}>
           <button onClick={() => applyPersonal(template.style)}>{template.name}</button>
           <button aria-label={(ui === "ar" ? "حذف " : "Delete ") + template.name} onClick={async () => {

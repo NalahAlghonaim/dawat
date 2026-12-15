@@ -1,0 +1,313 @@
+{
+  "license": "CC0 1.0",
+  "artist": "HoliznaCC0",
+  "clipPreparation": "AAC excerpts up to 20 seconds, with opening and ending fades.",
+  "tracks": [
+    {
+      "id": "holizna-eat",
+      "title": "Eat",
+      "source": "https://www.opengameart.org/content/funk-collection",
+      "originalFile": "Funk ( Collection )/01 HoliznaCC0 - Eat.mp3.mp3"
+    },
+    {
+      "id": "holizna-sleep",
+      "title": "Sleep",
+      "source": "https://www.opengameart.org/content/funk-collection",
+      "originalFile": "Funk ( Collection )/02 HoliznaCC0 - Sleep.mp3"
+    },
+    {
+      "id": "holizna-breath",
+      "title": "Breath",
+      "source": "https://www.opengameart.org/content/funk-collection",
+      "originalFile": "Funk ( Collection )/03 HoliznaCC0 - Breath.mp3"
+    },
+    {
+      "id": "holizna-make-money",
+      "title": "Make Money",
+      "source": "https://www.opengameart.org/content/funk-collection",
+      "originalFile": "Funk ( Collection )/04 HoliznaCC0 - Make Money.mp3"
+    },
+    {
+      "id": "holizna-make-love",
+      "title": "Make Love",
+      "source": "https://www.opengameart.org/content/funk-collection",
+      "originalFile": "Funk ( Collection )/05 HoliznaCC0 - Make Love.mp3"
+    },
+    {
+      "id": "holizna-make-funk",
+      "title": "Make Funk",
+      "source": "https://www.opengameart.org/content/funk-collection",
+      "originalFile": "Funk ( Collection )/06 HoliznaCC0 - Make Funk.mp3"
+    },
+    {
+      "id": "holizna-poor-but-happy",
+      "title": "Poor, But Happy",
+      "source": "https://www.opengameart.org/content/happy-lo-fi-lofi-collection",
+      "originalFile": "Happy Lo-Fi (Lofi Collection)/01 HoliznaCC0 - Poor, But Happy.mp3"
+    },
+    {
+      "id": "holizna-blue-skies",
+      "title": "Blue Skies",
+      "source": "https://www.opengameart.org/content/happy-lo-fi-lofi-collection",
+      "originalFile": "Happy Lo-Fi (Lofi Collection)/03 HoliznaCC0 - Blue Skies.mp3.mp3"
+    },
+    {
+      "id": "holizna-letting-go-of-the-past",
+      "title": "Letting Go Of The Past",
+      "source": "https://www.opengameart.org/content/happy-lo-fi-lofi-collection",
+      "originalFile": "Happy Lo-Fi (Lofi Collection)/16 HoliznaCC0 - Letting Go Of The Past.mp3"
+    },
+    {
+      "id": "holizna-puppy-love",
+      "title": "Puppy Love",
+      "source": "https://www.opengameart.org/content/happy-lo-fi-lofi-collection",
+      "originalFile": "Happy Lo-Fi (Lofi Collection)/19 HoliznaCC0 - Puppy Love.mp3"
+    },
+    {
+      "id": "holizna-clouds",
+      "title": "Clouds",
+      "source": "https://www.opengameart.org/content/happy-lo-fi-lofi-collection",
+      "originalFile": "Happy Lo-Fi (Lofi Collection)/21 HoliznaCC0 - Clouds.mp3"
+    },
+    {
+      "id": "holizna-happy-but-a-little-off",
+      "title": "Happy, but a little off",
+      "source": "https://www.opengameart.org/content/happy-lo-fi-lofi-collection",
+      "originalFile": "Happy Lo-Fi (Lofi Collection)/22 HoliznaCC0 - Happy, but a little off.mp3"
+    },
+    {
+      "id": "holizna-new-shoes",
+      "title": "New Shoes",
+      "source": "https://www.opengameart.org/content/happy-lo-fi-lofi-collection",
+      "originalFile": "Happy Lo-Fi (Lofi Collection)/26 HoliznaCC0 - New Shoes.mp3"
+    },
+    {
+      "id": "holizna-night-driving",
+      "title": "Night Driving",
+      "source": "https://www.opengameart.org/content/relaxing-instrumentals-collection",
+      "originalFile": "Relaxing Instrumentals/02 HoliznaCC0 - Night Driving.mp3"
+    },
+    {
+      "id": "holizna-boredom",
+      "title": "Boredom",
+      "source": "https://www.opengameart.org/content/relaxing-instrumentals-collection",
+      "originalFile": "Relaxing Instrumentals/03 HoliznaCC0 - Boredom.mp3"
+    },
+    {
+      "id": "holizna-love",
+      "title": "Love",
+      "source": "https://www.opengameart.org/content/relaxing-instrumentals-collection",
+      "originalFile": "Relaxing Instrumentals/05 HoliznaCC0 - Love.mp3"
+    },
+    {
+      "id": "holizna-lost-in-your-eyes",
+      "title": "Lost In Your Eyes",
+      "source": "https://www.opengameart.org/content/relaxing-instrumentals-collection",
+      "originalFile": "Relaxing Instrumentals/06 HoliznaCC0 - Lost In Your Eyes.mp3"
+    },
+    {
+      "id": "holizna-you-loved-me-once",
+      "title": "You Loved Me Once",
+      "source": "https://www.opengameart.org/content/relaxing-instrumentals-collection",
+      "originalFile": "Relaxing Instrumentals/18 HoliznaCC0 - You Loved Me Once.mp3"
+    },
+    {
+      "id": "holizna-dreams",
+      "title": "Dreams",
+      "source": "https://www.opengameart.org/content/chillout-instrumentals-collection",
+      "originalFile": "Chillout Instrumentals/01 HoliznaCC0 - Dreams.mp3"
+    },
+    {
+      "id": "holizna-day-jobs",
+      "title": "Day Jobs",
+      "source": "https://www.opengameart.org/content/chillout-instrumentals-collection",
+      "originalFile": "Chillout Instrumentals/02 HoliznaCC0 - Day Jobs.mp3"
+    },
+    {
+      "id": "holizna-deja-vu",
+      "title": "Deja Vu",
+      "source": "https://www.opengameart.org/content/chillout-instrumentals-collection",
+      "originalFile": "Chillout Instrumentals/02 HoliznaCC0 - Deja Vu.mp3"
+    },
+    {
+      "id": "holizna-childhood",
+      "title": "Childhood",
+      "source": "https://www.opengameart.org/content/chillout-instrumentals-collection",
+      "originalFile": "Chillout Instrumentals/03 HoliznaCC0 - Childhood.mp3"
+    },
+    {
+      "id": "holizna-dancing",
+      "title": "Dancing",
+      "source": "https://www.opengameart.org/content/chillout-instrumentals-collection",
+      "originalFile": "Chillout Instrumentals/04 HoliznaCC0 - Dancing.mp3"
+    },
+    {
+      "id": "holizna-advertisements",
+      "title": "Advertisements",
+      "source": "https://www.opengameart.org/content/chillout-instrumentals-collection",
+      "originalFile": "Chillout Instrumentals/06 HoliznaCC0 - Advertisements.mp3"
+    },
+    {
+      "id": "holizna-city-in-the-rearview",
+      "title": "City In The Rearview",
+      "source": "https://www.opengameart.org/content/chill-beats-collection",
+      "originalFile": "Chill Beats/01 HoliznaCC0 - City In The Rearview.mp3"
+    },
+    {
+      "id": "holizna-families",
+      "title": "Families",
+      "source": "https://www.opengameart.org/content/chill-beats-collection",
+      "originalFile": "Chill Beats/03 HoliznaCC0 - Families.mp3"
+    },
+    {
+      "id": "holizna-opinions",
+      "title": "Opinions",
+      "source": "https://www.opengameart.org/content/chill-beats-collection",
+      "originalFile": "Chill Beats/05 HoliznaCC0 - Opinions.mp3"
+    },
+    {
+      "id": "holizna-old-age",
+      "title": "Old Age",
+      "source": "https://www.opengameart.org/content/chill-beats-collection",
+      "originalFile": "Chill Beats/06 HoliznaCC0 - Old Age.mp3"
+    },
+    {
+      "id": "holizna-dream-pop",
+      "title": "Dream Pop",
+      "source": "https://www.opengameart.org/content/chill-beats-collection",
+      "originalFile": "Chill Beats/08 HoliznaCC0 - Dream Pop.mp3"
+    },
+    {
+      "id": "holizna-autumn",
+      "title": "Autumn",
+      "source": "https://www.opengameart.org/content/chill-beats-collection",
+      "originalFile": "Chill Beats/28 HoliznaCC0 - Autumn.mp3"
+    },
+    {
+      "id": "holizna-first-snow",
+      "title": "First Snow",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection)/01 HoliznaCC0 - First Snow.mp3.mp3"
+    },
+    {
+      "id": "holizna-laundry-on-the-wire",
+      "title": "Laundry On The Wire",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection)/01 HoliznaCC0 - Laundry On The Wire.mp3.mp3"
+    },
+    {
+      "id": "holizna-everything-you-ever-dreamed",
+      "title": "Everything You Ever Dreamed",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection)/02 HoliznaCC0 - Everything You Ever Dreamed.mp3"
+    },
+    {
+      "id": "holizna-keeping-cool",
+      "title": "Keeping Cool",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection)/02 HoliznaCC0 - Keeping Cool.mp3"
+    },
+    {
+      "id": "holizna-snow-drift",
+      "title": "Snow Drift",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection)/02 HoliznaCC0 - Snow Drift.mp3"
+    },
+    {
+      "id": "holizna-windows-down",
+      "title": "Windows Down",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection)/02 HoliznaCC0 - Windows Down.mp3.mp3"
+    },
+    {
+      "id": "holizna-2-hour-delay",
+      "title": "2 Hour Delay",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection)/03 HoliznaCC0 - 2 Hour Delay.mp3"
+    },
+    {
+      "id": "holizna-glad-to-be-stuck-inside",
+      "title": "Glad To Be Stuck Inside",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 2/07 HoliznaCC0 - Glad To Be Stuck Inside.mp3.mp3"
+    },
+    {
+      "id": "holizna-vintage",
+      "title": "Vintage",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 2/08 HoliznaCC0 - Vintage.mp3.mp3"
+    },
+    {
+      "id": "holizna-morning-coffee",
+      "title": "Morning Coffee",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 2/09 HoliznaCC0 - Morning Coffee.mp3"
+    },
+    {
+      "id": "holizna-a-little-shade",
+      "title": "A Little Shade",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 2/10 HoliznaCC0 - A Little Shade.mp3"
+    },
+    {
+      "id": "holizna-ghosts",
+      "title": "Ghosts",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 2/12 HoliznaCC0 - Ghosts.mp3"
+    },
+    {
+      "id": "holizna-whatever",
+      "title": "Whatever",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 2/14 HoliznaCC0 - Whatever.mp3"
+    },
+    {
+      "id": "holizna-ramen",
+      "title": "Ramen",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 2/20 HoliznaCC0 - Ramen.mp3.mp3"
+    },
+    {
+      "id": "holizna-pretty-little-lies",
+      "title": "Pretty Little Lies",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 3/03 HoliznaCC0 - Pretty Little Lies.mp3"
+    },
+    {
+      "id": "holizna-so-broke",
+      "title": "So Broke",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 3/03 HoliznaCC0 - So Broke.mp3"
+    },
+    {
+      "id": "holizna-come-again",
+      "title": "Come Again",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 3/04 HoliznaCC0 - Come Again.mp3"
+    },
+    {
+      "id": "holizna-something-in-the-air",
+      "title": "Something In the Air",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 3/04 HoliznaCC0 - Something In the Air.mp3"
+    },
+    {
+      "id": "holizna-waves",
+      "title": "Waves",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 3/04 HoliznaCC0 - Waves.mp3.mp3"
+    },
+    {
+      "id": "holizna-creature-comforts",
+      "title": "Creature Comforts",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 3/23 HoliznaCC0 - Creature Comforts.mp3"
+    },
+    {
+      "id": "holizna-foggy-headed",
+      "title": "Foggy Headed",
+      "source": "https://www.opengameart.org/node/161819",
+      "originalFile": "Lo-Fi And Chill (Lofi Collection) 3/27 HoliznaCC0 - Foggy Headed.mp3"
+    }
+  ]
+}

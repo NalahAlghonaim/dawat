@@ -1,3 +1,4 @@
+import { fontKeys, type FontKey } from "./fonts";
 export const compositionFields = ["title", "names", "wording", "date", "time", "venue"] as const;
 export type CompositionField = (typeof compositionFields)[number];
 export const minimumTextBoxes: Record<CompositionField, { width: number; height: number }> = {
@@ -10,6 +11,7 @@ export const minimumTextBoxes: Record<CompositionField, { width: number; height:
 };
 export type PaletteRole = "paper" | "ink" | "accent";
 export interface TextPlacement {
+  fit?: boolean;
   x: number;
   y: number;
   width: number;
@@ -17,7 +19,7 @@ export interface TextPlacement {
   size: number;
   align: "left" | "center" | "right";
   colour?: string;
-  font?: "classic" | "modern" | "kufi" | "ruqaa";
+  font?: FontKey;
 }
 export const textPlacementSchema = {
   type: "object",
@@ -26,7 +28,7 @@ export const textPlacementSchema = {
     height: { type: "number" }, size: { type: "number" },
     align: { type: "string", enum: ["left", "center", "right"] },
     colour: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
-    font: { type: "string", enum: ["classic", "modern", "kufi", "ruqaa"] },
+    font: { type: "string", enum: [...fontKeys] },
   },
   required: ["x", "y", "width", "height", "size", "align", "colour", "font"],
   additionalProperties: false,
@@ -65,6 +67,9 @@ export function moveMotifText(composition: Composition, toCrown: boolean): Compo
 }
 
 export interface ArtworkMotion {
+  delay?: number;
+  duration?: number;
+  amount?: number;
   kind: "still" | "descend" | "float" | "pulse";
   glow: boolean;
   x: number;
@@ -113,8 +118,9 @@ export function parseComposition(value: unknown, content?: Partial<Record<Compos
         box.x - box.width / 2 < 24 || box.x + box.width / 2 > 516 ||
         box.y - box.height / 2 < 24 || box.y + box.height / 2 > 936 ||
         !["left", "center", "right"].includes(box.align) ||
+        (box.fit !== undefined && typeof box.fit !== "boolean") ||
         (box.colour !== undefined && !/^#[a-f0-9]{6}$/i.test(box.colour)) ||
-        (box.font !== undefined && !["classic", "modern", "kufi", "ruqaa"].includes(box.font))) throw Error("composition");
+        (box.font !== undefined && !(fontKeys as readonly string[]).includes(box.font))) throw Error("composition");
     return box;
   });
   for (let i = 0; i < boxes.length; i++) {

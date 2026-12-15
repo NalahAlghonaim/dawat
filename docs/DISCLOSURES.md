@@ -47,3 +47,22 @@ The catalogue now contains 15 recordings, searchable in Arabic and English acros
 | Sunny Side Up | Alex McCulloch | https://opengameart.org/content/sunny-side-up |
 | Look Up | Alex McCulloch | https://opengameart.org/content/look-up |
 | Sunset Plains | Yoiyami | https://opengameart.org/content/sunset-plains |
+
+## Expanded layer-editor music catalogue · 13 December 2026
+
+The library contains 66 recordings: the previous 15 and 51 distinct named recordings by HoliznaCC0. Source pages explicitly identify these collections as CC0. MP3 source recordings were extracted from the publisher's ZIP files, deduplicated by normalised recording title, trimmed to at most 20 seconds and encoded as local AAC clips with fades. The local files are the shared source for previews, video export and embedded webpage audio. Only the chosen preview loads; browsing the catalogue does not download every track.
+
+The added recordings and their original archive paths are recorded in public/audio/SOURCES.json. The source collections are:
+
+- https://www.opengameart.org/content/funk-collection
+- https://www.opengameart.org/content/happy-lo-fi-lofi-collection
+- https://www.opengameart.org/content/relaxing-instrumentals-collection
+- https://www.opengameart.org/content/chillout-instrumentals-collection
+- https://www.opengameart.org/content/chill-beats-collection
+- https://www.opengameart.org/node/161819
+
+Arabic titles and mood/occasion descriptions are editorial labels. They are based on publisher collection descriptions and suggested use, and are not audio-analysis measurements. The planner receives the complete title, mood, occasion and description catalogue. It does not listen to recordings. Native playback remains available before selection.
+
+The homepage illustration is authored in HTML/CSS with the existing Dawat flower icon. It uses fictional names and no copied inspiration images. Selected motion directions are restrained 3D card tilt, text reveal and a small link-hover movement. The page and invitation support reduced motion and visible motion controls. Nested controls use concentric corner spacing. Remotion, HyperFrames, Whisper and yt-dlp were not added; the existing Canvas/Mediabunny export pipeline remains in place. A temporary FFmpeg converter prepared licensed audio clips; no FFmpeg binary or original source archive is bundled.
+
+Recraft V4 Styles was researched as a possible artwork provider. Its published reference-style and vector capabilities fit separately generated invitation objects. It has not been connected, configured or called. The app currently uses the existing Claude planner and OpenAI artwork adapter.

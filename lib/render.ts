@@ -5,8 +5,11 @@ import {
   type Invitation,
 } from "./invitation";
 import { paperOutline } from "./paper";
+import { fontFamily, fontLoads } from "./fonts";
 import { loadImage } from "./references";
 import { compositionFields, type ArtworkMotion } from "./composition";
+import { drawVisual, paperPath, renderScene, type SceneVisual } from "./scene-draw";
+import type { Scene } from "./scene";
 export const WIDTH = 1080,
   HEIGHT = 1920,
   SECONDS = 14;
@@ -15,16 +18,19 @@ const W = 540,
 type Ctx = CanvasRenderingContext2D;
 export type Layers = {
   paper: string;
+  opening?: Invitation["opening"];
+  curtainColour?: string;
   envelope?: string;
   showSeal?: boolean;
   paperMask?: HTMLCanvasElement;
-  artifacts?: { surface: HTMLCanvasElement; motion: Pick<ArtworkMotion, "kind" | "glow">; colour: string }[];
+  artifacts?: { surface: HTMLCanvasElement; motion: Pick<ArtworkMotion, "kind" | "glow" | "delay" | "duration" | "amount">; colour: string }[];
   art: HTMLCanvasElement;
   names: HTMLCanvasElement;
   wording: HTMLCanvasElement;
   heading: HTMLCanvasElement;
   details: HTMLCanvasElement;
-  foreground?: { surface: HTMLCanvasElement; motion: Pick<ArtworkMotion, "kind" | "glow">; colour: string };
+  foreground?: { surface: HTMLCanvasElement; motion: Pick<ArtworkMotion, "kind" | "glow" | "delay" | "duration" | "amount">; colour: string };
+  scene?: { visuals: SceneVisual[]; start: number; source: Scene };
 };
 const images = new Map<string, Promise<HTMLImageElement>>();
 function imageFor(src: string) {
@@ -366,6 +372,7 @@ function textBlock(
   lang: string,
   x = W / 2,
   align: "left" | "center" | "right" = "center",
+  autoFit = true,
 ) {
   if (!text) return;
   c.direction = lang === "ar" ? "rtl" : "ltr";
@@ -377,7 +384,7 @@ function textBlock(
     c.font = size + "px " + family;
     lines = splitLines(c, text, maxWidth);
     lineHeight = size * 1.57;
-    if (lines.length * lineHeight <= maxHeight) break;
+    if (!autoFit || lines.length * lineHeight <= maxHeight) break;
   }
   const measure = c.measureText(lang === "ar" ? "نورة وخالد" : "Ag");
   const shift =
@@ -412,26 +419,45 @@ async function gardenMask() {
   return mask;
 }
 
+async function sceneLayers(inv: Invitation, scene: Scene, width: number, htmlMerge = false): Promise<Layers> {
+  const { art, visuals, height } = await renderScene(inv, scene, width, htmlMerge);
+  const blank = document.createElement("canvas");
+  blank.width = blank.height = 1;
+  let paperMask: HTMLCanvasElement | undefined;
+  if (scene.bg.shape !== "rectangle") {
+    paperMask = document.createElement("canvas");
+    paperMask.width = width;
+    paperMask.height = height;
+    const m = paperMask.getContext("2d")!;
+    m.scale(width / W, height / H);
+    m.fill(paperPath(scene.bg.shape));
+  }
+  const envelope = scene.opening === "envelope" ? scene.envelope.colour : undefined;
+  return {
+    paper: scene.bg.colour,
+    opening: scene.opening === "unfold" || scene.opening === "gatefold" ? "curtain" : scene.opening,
+    curtainColour: scene.envelope.colour,
+    envelope,
+    showSeal: scene.envelope.seal !== "none",
+    paperMask,
+    art,
+    heading: blank, names: blank, wording: blank, details: blank,
+    scene: { visuals, start: envelope ? revealSeconds - .4 : scene.opening === "curtain" || scene.opening === "unfold" || scene.opening === "gatefold" ? 1.2 : .3, source: scene },
+  };
+}
+
 export async function makeLayers(
   inv: Invitation,
   width = WIDTH,
+  htmlMerge = false,
 ): Promise<Layers> {
+  if (inv.scene) return sceneLayers(inv, inv.scene, width, htmlMerge);
   const { design: d, facts: f, language: l } = inv;
   const serif = l === "ar" ? "Amiri, serif" : "Georgia, serif";
   const sans = "PlexArabic, Arial, sans-serif";
-  const displayFamily = {
-    classic: serif,
-    modern: sans,
-    kufi: "ReemKufi, PlexArabic, sans-serif",
-    ruqaa: "ArefRuqaa, Amiri, serif",
-  }[d.font] ?? serif;
-  const fonts = ["18px PlexArabic"];
-  if (l === "ar") fonts.push("24px Amiri");
-  if (d.font === "kufi") fonts.push("36px ReemKufi");
-  if (d.font === "ruqaa") fonts.push("36px ArefRuqaa");
+  const displayFamily = fontFamily(d.font, l);
   const selectedFonts = Object.values(d.composition?.text ?? {}).map(box => box.font);
-  if (selectedFonts.includes("kufi")) fonts.push("36px ReemKufi");
-  if (selectedFonts.includes("ruqaa")) fonts.push("36px ArefRuqaa");
+  const fonts = ["18px PlexArabic", ...(l === "ar" ? ["24px Amiri"] : []), ...fontLoads([d.font, ...selectedFonts])];
   await Promise.all(fonts.map(font => document.fonts.load(font)));
   const art = layer(width),
     heading = layer(width),
@@ -442,9 +468,22 @@ export async function makeLayers(
     d.motif !== "plain" && ((d.ornamentMotion && d.ornamentMotion !== "still") || d.ornamentGlow);
   const motifLayer = animateMotif ? layer(width) : null;
   const c = art.ctx;
+  const ownCard = Boolean(inv.artwork) && inv.artworkMode === "card";
   if (inv.artwork) {
     const img = await imageFor(inv.artwork);
-    if (inv.artworkMode === "panel") {
+    if (ownCard) {
+      // The host's own finished invitation: fit it whole, never crop or stretch it.
+      const probe = document.createElement("canvas");
+      probe.width = probe.height = 1;
+      const pixel = probe.getContext("2d")!;
+      pixel.drawImage(img, 0, 0, 4, 4, 0, 0, 1, 1);
+      const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
+      c.fillStyle = "rgb(" + r + "," + g + "," + b + ")";
+      c.fillRect(0, 0, W, H);
+      const scale = Math.min(W / img.width, H / img.height);
+      const w = img.width * scale, h = img.height * scale;
+      c.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+    } else if (inv.artworkMode === "panel") {
       const scale = Math.min((W - 64) / img.width, 238 / img.height);
       const h = img.height * scale,
         w = img.width * scale;
@@ -462,7 +501,9 @@ export async function makeLayers(
       c.rotate(transform.rotation * Math.PI / 180);
       c.scale(transform.scale, transform.scale);
       c.globalAlpha = transform.opacity;
-      c.drawImage(img, -W / 2, -H / 2, W, H);
+      // Cover the paper without distorting the artwork's proportions.
+      const cover = Math.max(W / img.width, H / img.height);
+      c.drawImage(img, -img.width * cover / 2, -img.height * cover / 2, img.width * cover, img.height * cover);
       c.restore();
       if (d.tintArtwork) {
         c.fillStyle = d.paper;
@@ -517,7 +558,7 @@ export async function makeLayers(
     }
     c.restore();
   }
-  if (d.finish === "frame" || d.finish === "ornament") {
+  if (!ownCard && (d.finish === "frame" || d.finish === "ornament")) {
     c.strokeStyle = d.accent;
     c.lineWidth = 1;
     c.strokeRect(23, 23, W - 46, H - 46);
@@ -535,19 +576,19 @@ export async function makeLayers(
   const offset = d.layout === "crown" ? 245 : 0;
   for (const item of [heading, names, wording, details])
     item.ctx.fillStyle = d.ink;
-  if (d.composition) {
+  if (ownCard) {
+    // Text is already printed on the host's card. Details still reach guests on the guest page.
+  } else if (d.composition) {
     const surfaces = { title: heading, names, wording, date: details, time: details, venue: details };
     const values = { ...f, date: dateLabel(f, l, inv.calendar), time: timeLabel(f.time, l) };
     for (const field of compositionFields) {
       const box = d.composition.text[field];
       surfaces[field].ctx.fillStyle = /^#[0-9a-f]{6}$/i.test(box.colour ?? "") ? box.colour! : d.ink;
-      const family = box.font ? {
-        classic: serif, modern: sans, kufi: "ReemKufi, sans-serif", ruqaa: "ArefRuqaa, serif",
-      }[box.font] : undefined;
+      const family = box.font ? fontFamily(box.font, l) : undefined;
       textBlock(
         surfaces[field].ctx, values[field], box.y, box.height, box.size, box.width,
         family ?? (field === "title" || field === "names" ? displayFamily : d.font === "modern" ? sans : serif),
-        l, box.x, box.align,
+        l, box.x, box.align, box.fit !== false,
       );
     }
   } else {
@@ -596,7 +637,7 @@ export async function makeLayers(
     foreground = { surface: surface.canvas, motion, colour: d.accent };
   }
   let paperMask: HTMLCanvasElement | undefined;
-  const outline = paperOutline(d);
+  const outline = ownCard ? null : paperOutline(d);
   if (outline) {
     const mask = layer(width);
     if (inv.artwork && inv.artworkMode !== "panel") {
@@ -615,7 +656,7 @@ export async function makeLayers(
     }
   }
   const artifacts: NonNullable<Layers["artifacts"]> = [];
-  for (const artifact of (inv.artifacts ?? []).slice(0, inv.artwork ? 4 : 5)) {
+  for (const artifact of (inv.artifacts ?? []).slice(0, 5 - (inv.artwork ? 1 : 0) - (inv.foreground ? 1 : 0))) {
     if (artifact.hidden || artifact.opacity <= 0 || (artifact.kind === "image" && !artifact.image)) continue;
     const surface = layer(width);
     const context = surface.ctx;
@@ -628,6 +669,12 @@ export async function makeLayers(
       const image = await imageFor(artifact.image);
       const scale = Math.min(artifact.width / image.width, artifact.height / image.height);
       context.drawImage(image, -image.width * scale / 2, -image.height * scale / 2, image.width * scale, image.height * scale);
+      if (artifact.tint) {
+        context.globalCompositeOperation = "source-atop";
+        context.globalAlpha = Math.max(0, Math.min(1, artifact.tintStrength ?? .35));
+        context.fillRect(-W, -H, W * 2, H * 2);
+        context.globalCompositeOperation = "source-over";
+      }
     } else if (artifact.kind === "vector") {
       context.scale(artifact.width / W, artifact.height / H);
       context.translate(-W / 2, -H / 2);
@@ -644,10 +691,12 @@ export async function makeLayers(
       context.translate(-270, -790);
       ornaments(context, { ...d, accent: artifact.colour, motif: artifact.motif });
     }
-    artifacts.push({ surface: surface.canvas, colour: artifact.colour, motion: { kind: artifact.motion, glow: false } });
+    artifacts.push({ surface: surface.canvas, colour: artifact.colour, motion: { kind: artifact.motion, glow: false, ...artifact.animation } });
   }
   return {
     artifacts,
+    opening: inv.opening,
+    curtainColour: d.envelopeColour ?? d.accent,
     showSeal: d.showSeal,
     paperMask,
     paper: d.paper,
@@ -670,7 +719,7 @@ const stationeryPosters = new WeakMap<Layers, HTMLCanvasElement>();
 export function drawFrame(
   canvas: HTMLCanvasElement,
   layers: Layers,
-  seconds = SECONDS,
+  seconds = Number.POSITIVE_INFINITY,
   stationery = true,
 ) {
   const ctx = canvas.getContext("2d")!;
@@ -686,7 +735,7 @@ export function drawFrame(
       paper = document.createElement("canvas");
       paper.width = w;
       paper.height = h;
-      drawFrame(paper, layers, SECONDS, false);
+      drawFrame(paper, layers, Number.POSITIVE_INFINITY, false);
       stationeryPosters.set(layers, paper);
     }
     const depart = reveal(seconds, 2.9, 1.4);
@@ -744,16 +793,34 @@ export function drawFrame(
     ctx.drawImage(surface, 0, (1 - amount) * h * lift, w, h);
   }
   paint(layers.art, -0.55, 1.8, 0);
+  if (layers.scene) {
+    ctx.globalAlpha = 1;
+    const time = Number.isFinite(seconds) ? seconds - layers.scene.start : seconds;
+    for (const visual of layers.scene.visuals) drawVisual(ctx, visual, time, w);
+    if (layers.opening === "curtain" && seconds < 2.2) {
+      const opened = reveal(seconds, .2, 2);
+      const panel = w * (1 - opened) / 2;
+      ctx.fillStyle = layers.curtainColour ?? layers.paper;
+      ctx.fillRect(0, 0, panel, h);
+      ctx.fillRect(w - panel, 0, panel, h);
+    }
+    return;
+  }
   for (const visual of [...(layers.foreground ? [layers.foreground] : []), ...(layers.artifacts ?? [])]) {
     const { surface, motion, colour } = visual;
-    const entrance = reveal(seconds, 0.1, 2.8);
-    const lift = motion.kind === "descend" ? -(1 - entrance) * h * 0.3
-      : motion.kind === "float" ? Math.sin(seconds * Math.PI / 3) * h * 0.006 : 0;
+    const staticFrame = !Number.isFinite(seconds);
+    const duration = motion.duration ?? (motion.kind === "float" ? 6 : motion.kind === "pulse" ? 4.5 : 2.8);
+    const delay = motion.delay ?? .1;
+    const strength = motion.amount ?? 1;
+    const elapsed = Math.max(0, seconds - delay);
+    const entrance = staticFrame ? 1 : reveal(seconds, delay, motion.kind === "descend" ? duration : .8);
+    const lift = staticFrame ? 0 : motion.kind === "descend" ? -(1 - entrance) * h * .3 * strength
+      : motion.kind === "float" ? Math.sin(elapsed * Math.PI * 2 / duration) * h * .006 * strength : 0;
     ctx.save();
-    ctx.globalAlpha = entrance * (motion.kind === "pulse" ? 0.9 + 0.1 * Math.sin(seconds * 1.4) : 1);
+    ctx.globalAlpha = entrance * (!staticFrame && motion.kind === "pulse" ? 1 - Math.min(.4, .1 * strength) * (.5 + .5 * Math.sin(elapsed * Math.PI * 2 / duration)) : 1);
     if (motion.glow) {
       ctx.shadowColor = colour;
-      ctx.shadowBlur = (10 + 8 * (0.5 + 0.5 * Math.sin(seconds * 1.4))) * w / W;
+      ctx.shadowBlur = (10 + 8 * (staticFrame ? .5 : 0.5 + 0.5 * Math.sin(elapsed * Math.PI * 2 / duration))) * w / W;
     }
     ctx.drawImage(surface, 0, lift, w, h);
     ctx.restore();
@@ -763,6 +830,13 @@ export function drawFrame(
   paint(layers.wording, 1.5, 1.55, 0.008);
   paint(layers.details, 2.65, revealSeconds - 2.65, 0.006);
   ctx.globalAlpha = 1;
+  if (layers.opening === "curtain" && seconds < 2.2) {
+    const opened = reveal(seconds, .2, 2);
+    const panel = w * (1 - opened) / 2;
+    ctx.fillStyle = layers.curtainColour ?? layers.paper;
+    ctx.fillRect(0, 0, panel, h);
+    ctx.fillRect(w - panel, 0, panel, h);
+  }
 }
 export function poster(layers: Layers, includeForeground = true) {
   const canvas = document.createElement("canvas");

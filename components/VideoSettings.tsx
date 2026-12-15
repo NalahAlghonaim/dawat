@@ -39,11 +39,11 @@ export function VideoSettings({
       setError(
         e instanceof Error && e.message === "no-audio"
           ? t(
-              "الملف ما فيه مسار صوتي. اختاري ملفًا فيه صوت.",
+              "الملف ما فيه صوت. اختاروا ملف ثاني.",
               "This file has no audio track. Choose one with sound.",
             )
           : t(
-              "تعذّرت قراءة الصوت. جرّبي ملف MP3 أو WAV أو MP4 بصوت مدعوم.",
+              "ما قدرنا نقرأ الصوت. جرّبوا ملف MP3 أو WAV أو MP4.",
               "Could not read the audio. Try an MP3, WAV or MP4 with a supported audio track.",
             ),
       );
@@ -56,7 +56,7 @@ export function VideoSettings({
   return (
     <section
       className="video-settings"
-      aria-label={t("إعدادات الفيديو", "Video settings")}
+      aria-label={draft.format === "video" ? t("إعدادات الفيديو والصوت", "Video and sound settings") : t("إعدادات الصوت", "Sound settings")}
     >
       <label className="check-label"><input type="checkbox" checked={draft.musicSelection !== "manual" && sound?.kind !== "upload"}
         onChange={event => update({ musicSelection: event.target.checked ? "auto" : "manual" })} />
@@ -112,7 +112,7 @@ export function VideoSettings({
         className="library-trigger"
         onClick={() => setLibraryOpen(true)}
       >
-        {t("تصفّحي مكتبة الموسيقى", "Browse music library")}{" "}
+        {t("تصفّحوا مكتبة الموسيقى", "Browse music library")}{" "}
         <span aria-hidden="true">♫</span>
       </button>
       {libraryOpen && (
@@ -148,9 +148,9 @@ export function VideoSettings({
         onClick={() => input.current?.click()}
       >
         {reading
-          ? t("جارٍ تجهيز الصوت…", "Preparing audio…")
+          ? t("نجهّز الصوت…", "Preparing audio…")
           : t(
-              "اسحبي ملف صوت أو فيديو MP4 هنا، أو اختاريه من جهازك",
+              "اسحبوا ملف صوت أو فيديو MP4 هنا، أو اختاروه من جهازك",
               "Drop audio or an MP4 here, or choose a file",
             )}
       </button>

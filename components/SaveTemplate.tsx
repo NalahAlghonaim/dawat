@@ -13,9 +13,9 @@ export function SaveTemplate({ invitation, language }: { invitation: Invitation;
     setBusy(true);
     try {
       await savePersonalTemplate(invitation, String(new FormData(form).get("name")));
-      setMessage(ar ? "حُفظ القالب على هذا الجهاز. تجدينه ضمن قوالبي." : "Template saved on this device under My templates.");
+      setMessage(ar ? "حُفظ القالب على هذا الجهاز. تلقونه ضمن قوالبي." : "Template saved on this device under My templates.");
       form.reset();
-    } catch { setMessage(ar ? "تعذّر حفظ القالب. راجعي مساحة تخزين الجهاز." : "Template could not be saved. Check device storage."); }
+    } catch { setMessage(ar ? "القالب ما انحفظ. يمكن مساحة جهازك ممتلئة." : "Template could not be saved. Check device storage."); }
     finally { setBusy(false); }
   }
   return <details className="save-template">

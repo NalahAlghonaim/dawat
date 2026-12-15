@@ -19,7 +19,7 @@ export function HostRsvpSettings({ id, language, onSaved }: {
     supabase()?.from("invitations").select("max_plus_ones,guest_limit,rsvp_deadline,rsvp_closed")
       .eq("id", id).single().then(({ data, error }) => {
         if (!alive) return;
-        if (error) { setMessage(ar ? "تعذّر تحميل الإعدادات." : "Settings could not be loaded."); return; }
+        if (error) { setMessage(ar ? "ما قدرنا نجيب الإعدادات." : "Settings could not be loaded."); return; }
         setPlusOnes(data.max_plus_ones); setCapacity(data.guest_limit?.toString() ?? "");
         setClosed(data.rsvp_closed);
         if (data.rsvp_deadline) {
@@ -41,7 +41,7 @@ export function HostRsvpSettings({ id, language, onSaved }: {
       if (result.error) throw result.error;
       setMessage(ar ? "حُفظت إعدادات الردود." : "RSVP settings saved.");
       onSaved();
-    } catch { setMessage(ar ? "تعذّر الحفظ. حاولي مرة أخرى." : "Settings could not be saved. Try again."); }
+    } catch { setMessage(ar ? "ما انحفظ. جرّبوا مرة ثانية." : "Settings could not be saved. Try again."); }
     finally { setBusy(false); }
   }
   return <form className="rsvp-settings" onSubmit={save}>
@@ -51,7 +51,7 @@ export function HostRsvpSettings({ id, language, onSaved }: {
       <label>{ar ? "إجمالي الحضور (اختياري)" : "Total guest capacity (optional)"}<input type="number" min={1} max={10000} value={capacity} onChange={event => setCapacity(event.target.value)} /></label>
       <label>{ar ? "آخر موعد للرد بتوقيت جهازك" : "RSVP deadline in your device time zone"}<input type="datetime-local" value={deadline} onChange={event => setDeadline(event.target.value)} /></label>
       <label className="check-label"><input type="checkbox" checked={closed} onChange={event => setClosed(event.target.checked)} />{ar ? "إغلاق الردود الآن" : "Close RSVPs now"}</label>
-      <button type="submit" className="primary">{busy ? (ar ? "جارٍ الحفظ…" : "Saving…") : (ar ? "حفظ الإعدادات" : "Save settings")}</button>
+      <button type="submit" className="primary">{busy ? (ar ? "نحفظ…" : "Saving…") : (ar ? "حفظ الإعدادات" : "Save settings")}</button>
     </fieldset>
     <p role="status">{message}</p>
   </form>;

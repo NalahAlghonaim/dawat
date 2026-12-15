@@ -33,7 +33,7 @@ export default function SignIn() {
     event.preventDefault();
     const client = supabase();
     if (!client) {
-      setMessage(t("تسجيل الدخول يتوفر بعد توصيل الحسابات. يمكنك تجربة الاستوديو الآن.", "Accounts will be available when connected. You can try the studio now."));
+      setMessage(t("الحسابات مو جاهزة الحين. تقدرون تجربون الاستوديو بدون حساب.", "Accounts will be available when connected. You can try the studio now."));
       return;
     }
     setBusy(true);
@@ -55,7 +55,7 @@ export default function SignIn() {
         callback.searchParams.set("recovery", "1");
         const { error } = await client.auth.resetPasswordForEmail(credentials.email, { redirectTo: callback.href });
         if (error) throw error;
-        setMessage(t("إذا كان البريد مسجّلًا، ستصلك رسالة لاستعادة كلمة المرور.", "If this email has an account, you’ll receive a password reset link."));
+        setMessage(t("إذا الإيميل مسجّل عندنا، بيوصلك رابط تغيّرون فيه كلمة المرور.", "If this email has an account, you’ll receive a password reset link."));
         return;
       }
       const result = signup
@@ -63,17 +63,17 @@ export default function SignIn() {
         : await client.auth.signInWithPassword(credentials);
       if (result.error) throw result.error;
       if (!result.data.session) {
-        setMessage(t("راجعي بريدك لتأكيد الحساب، ثم سجّلي الدخول هنا.", "Check your email to confirm your account, then sign in here."));
+        setMessage(t("راجعوا بريدك لتأكيد الحساب، ثم سجّلوا الدخول هنا.", "Check your email to confirm your account, then sign in here."));
         return;
       }
       location.replace(destination);
     } catch (error) {
       const code = error && typeof error === "object" && "code" in error ? error.code : "";
       if (signup && (code === "email_address_not_authorized" || code === "over_email_send_rate_limit")) {
-        setMessage(t("تعذّر إرسال رسالة تأكيد الحساب حاليًا. إذا كان لديك حساب مؤكّد، يمكنك الدخول به.", "We couldn’t send a confirmation email. You can still sign in with an existing confirmed account."));
+        setMessage(t("ما قدرنا نرسل إيميل التأكيد الحين. إذا حسابك مؤكد، ادخلوا فيه عادي.", "We couldn’t send a confirmation email. You can still sign in with an existing confirmed account."));
         return;
       }
-      setMessage(t("تعذّر تسجيل الدخول. راجعي البيانات وتأكيد البريد ثم جرّبي مرة أخرى.", "Sign-in failed. Check your details and email confirmation, then try again."));
+      setMessage(t("ما ضبط الدخول. راجعوا الإيميل وكلمة المرور، وتأكدوا إنكم أكدتوا إيميلك.", "Sign-in failed. Check your details and email confirmation, then try again."));
     } finally { setBusy(false); }
   }
   return <AccountShell language={language}>
@@ -81,7 +81,7 @@ export default function SignIn() {
       <h1>{recovering ? t("كلمة مرور جديدة", "Set a new password") : reset ? t("استعادة كلمة المرور", "Reset password") : signup ? t("حساب جديد", "Create an account") : t("تسجيل الدخول", "Sign in")}</h1>
       <p className="auth-description">{recovering || reset ? t("خلّينا نرجّع لك الوصول لحسابك.", "Let’s help you get back into your account.") : t("مساحة لتصاميمك، مناسباتك، وضيوفك.", "A space for your designs, occasions, and guests.")}</p>
       <form onSubmit={submit}>
-        {!recovering && <label>{t("البريد الإلكتروني", "Email")}<input name="email" value={email} onChange={event => setEmail(event.target.value)} type="email" autoComplete="email" dir="ltr" required /></label>}
+        {!recovering && <label>{t("الإيميل", "Email")}<input name="email" value={email} onChange={event => setEmail(event.target.value)} type="email" autoComplete="email" dir="ltr" required /></label>}
         {!reset && <label>{t("كلمة المرور", "Password")}<input name="password" type="password" minLength={8} autoComplete={signup || recovering ? "new-password" : "current-password"} required /></label>}
         <button className="primary" disabled={busy}>{busy ? t("لحظة…", "Please wait…") : recovering ? t("حفظ كلمة المرور", "Save password") : reset ? t("إرسال رابط الاستعادة", "Send reset link") : signup ? t("إنشاء الحساب", "Create account") : t("دخول", "Sign in")}</button>
       </form>
@@ -93,8 +93,8 @@ export default function SignIn() {
           callback.searchParams.set("next", signInDestination(location.search, language));
           const result = await supabase()!.auth.resend({ type: "signup", email, options: { emailRedirectTo: callback.href } });
           if (result.error) throw result.error;
-          setMessage(t("إذا كان الحساب بانتظار التأكيد، ستصلك رسالة جديدة.", "If your account is awaiting confirmation, you’ll receive a new email."));
-        } catch { setMessage(t("تعذّر إعادة الإرسال الآن. حاولي لاحقًا.", "The email could not be resent. Try again later.")); }
+          setMessage(t("إذا حسابك ينتظر التأكيد، بيوصلك إيميل جديد.", "If your account is awaiting confirmation, you’ll receive a new email."));
+        } catch { setMessage(t("ما قدرنا نرسله الحين. جرّبوا بعد شوي.", "The email could not be resent. Try again later.")); }
         finally { setBusy(false); }
       }}>{t("إعادة إرسال التأكيد", "Resend confirmation email")}</button>}
       {!recovering && <button disabled={busy} onClick={() => { setReset(!reset); setSignup(false); setMessage(""); }}>{reset ? t("العودة للدخول", "Back to sign in") : t("نسيت كلمة المرور؟", "Forgot password?")}</button>}
@@ -102,7 +102,7 @@ export default function SignIn() {
         {signup ? t("عندي حساب", "I already have an account") : t("إنشاء حساب جديد", "Create a new account")}
       </button>}
       {guestReturn && <a href={guestReturn}>{t("تأكيد الحضور كضيف", "Continue to RSVP as a guest")}</a>}
-      <a href={"/?lang=" + language}>{t("تجربة الاستوديو", "Try the studio")}</a>
+      <a href={"/studio?lang=" + language}>{t("تجربة الاستوديو", "Try the studio")}</a>
       <p role="status">{message}</p>
     </section>
   </AccountShell>;

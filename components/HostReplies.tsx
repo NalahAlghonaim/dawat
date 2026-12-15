@@ -49,8 +49,8 @@ export function HostReplies({ id, language, revision }: { id: string; language: 
         setPage(0); setFilter(choice.key);
       }}>{choice.label}{status === "ready" ? " · " + number(choice.count) : ""}</button>)}
     </div>
-    {status === "loading" ? <p role="status">{ar ? "جارٍ تحميل الردود…" : "Loading replies…"}</p>
-      : status === "failed" ? <p role="alert">{ar ? "تعذّر تحميل الردود. استخدم زر التحديث للمحاولة مجددًا." : "Replies could not be loaded. Select Refresh to try again."}</p>
+    {status === "loading" ? <p role="status">{ar ? "نجيب الردود…" : "Loading replies…"}</p>
+      : status === "failed" ? <p role="alert">{ar ? "ما قدرنا نجيب الردود. اضغطوا تحديث وجرّبوا مرة ثانية." : "Replies could not be loaded. Select Refresh to try again."}</p>
       : !rows.length ? <p>{count === 0 && counts.all === 0 ? (ar ? "لا توجد ردود حتى الآن." : "No replies yet.")
         : (ar ? "لا توجد ردود بهذا الاختيار." : "No replies match this filter.")}</p>
       : <ul className="reply-list">{rows.map(reply => <li key={reply.user_id}>

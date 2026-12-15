@@ -17,27 +17,27 @@ export default function Support() {
       const client = supabase();
       const user = await client?.auth.getUser();
       if (!client || !user?.data.user || user.data.user.is_anonymous) {
-        setMessage(t("سجّلي الدخول لإرسال طلب دعم.", "Sign in to send a support request."));
+        setMessage(t("سجّلوا الدخول لإرسال طلب دعم.", "Sign in to send a support request."));
         return;
       }
       const result = await client.from("support_requests").insert({ message: text.trim() }).select("id").single();
       if (result.error) throw result.error;
       form.reset();
       setMessage(t("وصل طلبك. رقم الطلب ", "Your request was saved. Reference ") + result.data.id);
-    } catch { setMessage(t("تعذّر حفظ الطلب. حاولي مرة أخرى.", "Your request could not be saved. Try again.")); }
+    } catch { setMessage(t("ما انحفظ طلبك. جرّبوا مرة ثانية.", "Your request could not be saved. Try again.")); }
     finally { setBusy(false); }
   }
   return <AccountShell language={language}>
     <div className="page-heading"><p className="eyebrow">{t("نحن هنا لمساعدتك", "Here to help")}</p><h1>{t("المساعدة والدعم", "Help and support")}</h1>
-      <p>{t("عندك سؤال أو واجهتك مشكلة؟ اكتبي لنا.", "A question, an idea, or something not working? Let us know.")}</p></div>
-    <div className="support-layout"><aside className="support-contact"><span className="support-symbol" aria-hidden="true">↗</span><h2>{t("تواصلي معنا", "Get in touch")}</h2><p>{t("يمكنك مراسلتنا مباشرة من بريدك.", "You can also contact us directly from your email app.")}</p>
+      <p>{t("عندك سؤال أو واجهتك مشكلة؟ اكتبوا لنا.", "A question, an idea, or something not working? Let us know.")}</p></div>
+    <div className="support-layout"><aside className="support-contact"><span className="support-symbol" aria-hidden="true">↗</span><h2>{t("تواصلوا معنا", "Get in touch")}</h2><p>{t("أو راسلينا من إيميلك على طول.", "You can also contact us directly from your email app.")}</p>
       {email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) && <a href={"mailto:" + email}>{email}</a>}
-      <p className="support-note">{t("لا تشاركي كلمات مرورك في الرسالة.", "Please keep passwords out of your message.")}</p></aside>
+      <p className="support-note">{t("لا تشاركوا كلمات مرورك في الرسالة.", "Please keep passwords out of your message.")}</p></aside>
     <section className="account-card support-form"><h2>{t("كيف نقدر نساعدك؟", "How can we help?")}</h2><form onSubmit={submit}>
         <label>{t("رسالتك", "Your message")}<textarea name="message" dir="auto" rows={5} minLength={10} maxLength={2000} required /></label>
-        <button className="primary" disabled={busy}>{busy ? t("جارٍ الإرسال…", "Sending…") : t("حفظ طلب دعم", "Submit support request")}</button>
+        <button className="primary" disabled={busy}>{busy ? t("نرسل…", "Sending…") : t("حفظ طلب دعم", "Submit support request")}</button>
       </form>
-      <p className="form-hint">{t("لإرسال طلب من التطبيق، ", "To save a support request, ")}<a href={"/sign-in?lang=" + language}>{t("سجّلي الدخول", "sign in")}</a>{t(". أو استخدمي البريد مباشرة.", ". Or email us directly.")}</p>
+      <p className="form-hint">{t("لإرسال طلب من التطبيق، ", "To save a support request, ")}<a href={"/sign-in?lang=" + language}>{t("سجّلوا الدخول", "sign in")}</a>{t(". أو استخدموا البريد مباشرة.", ". Or email us directly.")}</p>
       <p role="status">{message}</p>
     </section></div>
   </AccountShell>;

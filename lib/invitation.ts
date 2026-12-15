@@ -1,5 +1,8 @@
+import type { MergeValues } from "./merge";
+import type { FontKey } from "./fonts";
 import type { VisualArtifact } from "./artifacts";
 import type { Composition } from "./composition";
+import type { Scene } from "./scene";
 export type Language = "ar" | "en";
 export type CalendarDisplay = "gregory" | "islamic-umalqura" | "both";
 export type GuestTone = "feminine" | "masculine" | "plural";
@@ -24,7 +27,7 @@ export interface Design {
   ink: string;
   accent: string;
   layout: Layout;
-  font: "classic" | "modern" | "kufi" | "ruqaa";
+  font: FontKey;
   finish?: Finish;
   presentation?: "card" | "stationery";
   paperShape?: "rectangle" | "rounded" | "arch" | "scalloped" | "custom";
@@ -65,10 +68,14 @@ export interface Invitation {
   design: Design;
   facts: Facts;
   artwork: string | null;
-  artworkMode?: "panel" | "background";
+  artworkMode?: "panel" | "background" | "card";
   artworkTransform?: { x: number; y: number; scale: number; rotation: number; opacity: number };
   foreground?: string;
   artifacts?: VisualArtifact[];
+  artPrompt?: string;
+  scene?: Scene;
+  // Runtime only: whose name fills the magic fields while drawing.
+  guest?: MergeValues;
 }
 export interface Proof {
   provider: "local" | "nebius";

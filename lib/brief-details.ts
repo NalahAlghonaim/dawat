@@ -64,6 +64,7 @@ export function groundedCopy(
   lang: Language,
   raw: Record<string, string>,
   tone: GuestTone = "plural",
+  allowBlank = false,
 ): Pick<Facts, "title" | "names" | "wording" | "venue"> {
   const occasion = occasions.find((o) => o.match.test(brief));
   const chosen =
@@ -135,12 +136,12 @@ export function groundedCopy(
     venue,
     title: raw.title.trim() && !/#[a-f\d]{6}|prompt|palette|التصميم|ألوان/iu.test(raw.title)
       ? raw.title.trim().slice(0, limits.title)
-      : chosen[0],
+      : allowBlank ? "" : chosen[0],
     wording:
       approved ??
       (!wrongLanguage && !usesBrief && !repeatsNames && safe && matchesTone && line.length <= limits.wording
         ? line
-        : fallback),
+        : allowBlank ? "" : fallback),
   };
 }
 

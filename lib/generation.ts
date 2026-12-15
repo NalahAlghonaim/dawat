@@ -118,10 +118,10 @@ export function groundInvitation(brief: Brief, obj: Record<string, string>, visu
       (obj.font !== "modern" && obj.font !== "classic" && obj.font !== "kufi" && obj.font !== "ruqaa")) throw Error("schema");
   const { date, time } = briefSchedule(brief.prompt);
   const facts: Facts = {
-    ...groundedCopy(brief.prompt, brief.language, obj, brief.tone),
+    ...groundedCopy(brief.prompt, brief.language, obj, brief.tone, visualPlanning),
     date: validDate(date) ? date : "",
     time,
-    rsvp: "",
+    rsvp: brief.prompt.match(/[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+/i)?.[0].slice(0, 120) ?? "",
   };
   const swatches = brief.refs.find((r) => r.focus === "palette")?.colours;
   const requested = namedPalette(brief.prompt);
@@ -225,6 +225,8 @@ export async function createIllustration(
 ) {
   const key = process.env.OPENAI_API_KEY;
   if (!key) throw Error("art_unconfigured");
+  const sourceRefs = layer === "foreground" && artifact?.referenceIndex && artifact.referenceIndex <= brief.refs.length
+    ? [brief.refs[artifact.referenceIndex - 1]] : brief.refs;
   const params = {
     model: process.env.OPENAI_IMAGE_MODEL || "gpt-image-2.5-sunburst",
     size: layer === "foreground" ? "1024x1024" : "1008x1792",
@@ -260,7 +262,7 @@ export async function createIllustration(
           (design.layout === "ground" ? "bottom" : "top") +
           " third. Leave an uncluttered flat " + design.paper + " field behind all future type.",
       "Create a straight-on stationery asset with the requested material depth and surface relief. Exclude lettering, names, numerals, watermarks, logos, perspective mockups, hands and tables.",
-      ...brief.refs.map(
+      ...sourceRefs.map(
         (r, i) =>
           "Reference " + (i + 1) + ": carry over " + r.focus + ". " + r.note,
       ),
@@ -268,10 +270,10 @@ export async function createIllustration(
   };
   let body: FormData | string;
   const headers: Record<string, string> = { Authorization: "Bearer " + key };
-  if (brief.refs.length) {
+  if (sourceRefs.length) {
     const form = new FormData();
     for (const [k, v] of Object.entries(params)) form.set(k, String(v));
-    brief.refs.forEach((r, i) =>
+    sourceRefs.forEach((r, i) =>
       form.append(
         "image[]",
         new Blob([Buffer.from(r.preview.split(",")[1], "base64")], {
@@ -287,7 +289,7 @@ export async function createIllustration(
   }
   const response = await fetch(
     "https://api.openai.com/v1/images/" +
-      (brief.refs.length ? "edits" : "generations"),
+      (sourceRefs.length ? "edits" : "generations"),
     { method: "POST", headers, body, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(180000)]) : AbortSignal.timeout(180000) },
   );
   if (!response.ok) throw Object.assign(Error("art"), { status: response.status });

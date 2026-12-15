@@ -1,5 +1,70 @@
 @import "tailwindcss";
 @font-face {
+  font-family: CinzelDecorative;
+  src: url("/fonts/CinzelDecorative.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: Monoton;
+  src: url("/fonts/Monoton.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: Shrikhand;
+  src: url("/fonts/Shrikhand.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: PermanentMarker;
+  src: url("/fonts/PermanentMarker.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: Cairo;
+  src: url("/fonts/Cairo.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: Rakkas;
+  src: url("/fonts/Rakkas.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: Marhey;
+  src: url("/fonts/Marhey.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: VT323;
+  src: url("/fonts/VT323.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: Lalezar;
+  src: url("/fonts/Lalezar.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: GreatVibes;
+  src: url("/fonts/GreatVibes.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: PlayfairDisplay;
+  src: url("/fonts/PlayfairDisplay.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: BalooBhaijaan2;
+  src: url("/fonts/BalooBhaijaan2.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
+  font-family: ElMessiri;
+  src: url("/fonts/ElMessiri.ttf") format("truetype");
+  font-display: swap;
+}
+@font-face {
   font-family: PlexArabic;
   src: url("/fonts/IBMPlexSansArabic-Regular.ttf") format("truetype");
   font-display: swap;
@@ -20,7 +85,10 @@
   src: url("/fonts/ArefRuqaa-Regular.ttf") format("truetype");
   font-display: swap;
 }
+/* One small radius scale keeps every surface consistent. */
 :root {
+  --radius-m: 6px;
+  --radius-l: 10px;
   --ink: #312d2d;
   --muted: #6b6361;
   --wine: #592c3d;
@@ -168,7 +236,7 @@ main {
   gap: 8px;
   align-items: center;
   border: 1px solid var(--edge);
-  border-radius: 20px;
+  border-radius: var(--radius-l);
   padding: 5px 14px;
   font-size: 14px;
 }
@@ -219,7 +287,7 @@ small {
 .panel,
 .export-panel {
   border: 1px solid var(--edge);
-  border-radius: 13px;
+  border-radius: var(--radius-l);
   background: #fffdfa;
 }
 .tabs {
@@ -264,7 +332,7 @@ small {
   font-size: 13px;
   width: auto;
   padding-block: 3px;
-  border-radius: 20px;
+  border-radius: var(--radius-l);
 }
 .brief-label,
 h2,
@@ -286,7 +354,7 @@ h2 {
 .ref-row input,
 select {
   border: 1px solid #dcd6cf;
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   background: #fffefa;
   width: 100%;
   padding: 9px 12px;
@@ -333,7 +401,7 @@ select {
   justify-content: center;
   gap: 12px;
   border: 1px dashed #bca8aa;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: #f9f5f2;
   text-align: start;
 }
@@ -368,7 +436,7 @@ select {
 .dialog-close,
 .replace button,
 .result a {
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -411,7 +479,7 @@ select {
   padding: 10px 12px;
   position: relative;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
 }
 .formats label.chosen {
   background: #f5ecee;
@@ -452,7 +520,7 @@ select {
 }
 .preview {
   overflow: hidden;
-  border-radius: 14px;
+  border-radius: var(--radius-l);
   border: 1px solid #583441;
   background: #442a37;
   color: #fbf4e9;
@@ -501,7 +569,7 @@ select {
   background:
     repeating-linear-gradient(32deg, #ffffff04 0 1px, transparent 1px 4px),
     repeating-linear-gradient(120deg, #1006090a 0 1px, transparent 1px 3px),
-    radial-gradient(ellipse at 35% 30%, #795263 0, #5c3749 50%, #442937 100%);
+    #563442;
 }
 .envelope {
   position: absolute;
@@ -564,7 +632,7 @@ select {
 .preview dialog {
   margin: auto;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   padding: 12px;
   background: #35272c;
   color: white;
@@ -636,7 +704,7 @@ select {
 }
 .template {
   border: 1px solid var(--edge);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   overflow: hidden;
   text-align: start;
 }
@@ -703,7 +771,7 @@ select {
 .error,
 .result {
   background: #f2ebdf;
-  border-radius: 7px;
+  border-radius: var(--radius-m);
   padding: 8px 12px;
   font-size: 14px;
 }
@@ -891,7 +959,7 @@ select {
     font-size: 20px;
   }
   .preview-foot span {
-    font-size: 11px;
+    font-size: 12px;
   }
   .tabs button {
     padding: 12px 3px;
@@ -916,7 +984,7 @@ select {
   margin-block: 1rem;
   padding: 0.9rem 1rem;
   border: 1px solid var(--edge);
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: #f8f5ef;
   display: grid;
   gap: 0.65rem;
@@ -1022,7 +1090,7 @@ select {
   display: flex;
   gap: 0.3rem;
   padding: 0.25rem;
-  border-radius: 8px;
+  border-radius: var(--radius-m);
   background: #eee9e3;
 }
 .finish-control {
@@ -1058,7 +1126,7 @@ select {
   margin: auto;
   padding: clamp(17px, 4vw, 30px);
   border: 1px solid var(--edge);
-  border-radius: 14px;
+  border-radius: var(--radius-l);
   background: var(--paper);
   color: var(--ink);
   box-shadow: 0 16px 64px #22171b35;
@@ -1186,7 +1254,7 @@ select {
   padding: clamp(20px, 4vw, 32px);
   margin: 24px 0;
   border: 1px solid var(--edge);
-  border-radius: 14px;
+  border-radius: var(--radius-l);
   background: var(--paper, #fffcf8);
 }
 .account-card h2 { margin-top: 0; }
@@ -1205,7 +1273,7 @@ select {
 .account-actions { justify-content: flex-start; }
 .account-card .primary, .account-page > .primary { display: inline-block; padding: 12px 20px; text-decoration: none; }
 .guest-link { display: block; overflow-wrap: anywhere; }
-.guest-frame { width: 100%; height: min(85vh, 1000px); border: 0; border-radius: 14px; }
+.guest-frame { width: 100%; height: min(85vh, 1000px); border: 0; border-radius: var(--radius-l); }
 
 .loading-veil {
   position: absolute;
@@ -1219,9 +1287,7 @@ select {
   padding: 28px;
   text-align: center;
   color: #4b303d;
-  background: #f8f2edb8;
-  backdrop-filter: blur(18px) saturate(0.65);
-  -webkit-backdrop-filter: blur(18px) saturate(0.65);
+  background: #f8f2ed;
   animation: veil-in 180ms ease-out;
 }
 .loading-veil p { margin: 6px 0 0; font-size: 1rem; font-weight: 500; }
@@ -1287,16 +1353,15 @@ select {
 }
 
 .preview {
-  border-radius: 18px;
+  border-radius: var(--radius-l);
 }
 
 .desk {
   min-height: 0;
   padding: 66px 20px 36px;
   background:
-    radial-gradient(ellipse at 14% 12%, #be95a23b, transparent 47%),
-    repeating-linear-gradient(115deg, #fff8ef06 0 1px, transparent 1px 4px),
-    linear-gradient(145deg, #725364 0%, #513543 58%, #432b37 100%);
+    repeating-linear-gradient(115deg, #fff8ef05 0 1px, transparent 1px 4px),
+    #563442;
 }
 
 .card-mat {
@@ -1319,7 +1384,7 @@ select {
   inset-inline: 10%;
   bottom: 12px;
   padding: 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius-m);
   background: #39242f;
   text-align: center;
 }
@@ -1343,7 +1408,7 @@ select {
   padding: 8px 12px;
   background-color: #fffdfa;
   border: 1px solid var(--edge);
-  border-radius: 7px;
+  border-radius: var(--radius-m);
 }
 
 .art-options {
@@ -1424,7 +1489,7 @@ select {
 
 .text-customisation, .web-options {
   border: 1px solid var(--edge);
-  border-radius: 16px;
+  border-radius: var(--radius-l);
   padding: 18px;
   margin-block: 18px;
   background: #fffefa;
@@ -1432,9 +1497,9 @@ select {
 .text-customisation > summary { cursor: pointer; font-weight: 600; }
 .composition-editor { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 16px; }
 .composition-editor label, .web-options > label { display: grid; gap: 7px; min-width: 0; }
-.composition-editor select, .web-options select, .web-options input[type=url] { width: 100%; border: 1px solid var(--edge); border-radius: 8px; padding: 10px; background: white; }
+.composition-editor select, .web-options select, .web-options input[type=url] { width: 100%; border: 1px solid var(--edge); border-radius: var(--radius-m); padding: 10px; background: white; }
 .composition-editor input[type=range] { width: 100%; min-height: 44px; accent-color: var(--wine); }
-.composition-editor button { border: 1px solid var(--wine); border-radius: 8px; min-height: 44px; padding: 10px; }
+.composition-editor button { border: 1px solid var(--wine); border-radius: var(--radius-m); min-height: 44px; padding: 10px; }
 .web-options { display: grid; gap: 14px; }
 .web-options .check-label { display: flex; }
 :focus-visible { outline: 3px solid #78526d; outline-offset: 4px; }
@@ -1443,7 +1508,7 @@ button, select, .account-page a { min-height: 44px; }
 .account-page > header { padding-bottom: 22px; border-bottom: 1px solid var(--edge); gap: 20px; }
 .account-page > header > a { font-family: var(--display); font-size: 25px; color: var(--wine); text-decoration: none; }
 .account-page nav { gap: 20px; }
-.account-card { background: #fffefa; box-shadow: 0 8px 35px #48343a08; border-radius: 20px; }
+.account-card { background: #fffefa; box-shadow: 0 8px 35px #48343a08; border-radius: var(--radius-l); }
 .account-card form { max-width: none; }
 .account-card input, .account-card select { min-height: 46px; }
 .account-card input[type=radio] { min-height: auto; }
@@ -1453,12 +1518,12 @@ button, select, .account-page a { min-height: 44px; }
 .guest-invitation { position: fixed; inset: 0; background: #f8f4ed; }
 .guest-invitation > iframe { display: block; border: 0; width: 100%; height: 100%; }
 .guest-rsvp-button { position: fixed; bottom: max(18px, env(safe-area-inset-bottom)); inset-inline-end: 22px; background: #592c3d; color: white; border-radius: 30px; padding: 12px 26px; box-shadow: 0 4px 20px #29172133; }
-.rsvp-dialog { margin: auto; padding: 20px; width: min(540px, 94vw); max-height: 90svh; overflow: auto; border: 1px solid var(--edge); border-radius: 22px; background: #fcfaf6; }
-.rsvp-dialog::backdrop { background: #21192380; backdrop-filter: blur(8px); }
-.close-rsvp { display: block; margin-inline-start: auto; padding: 10px 18px; border: 1px solid var(--edge); border-radius: 24px; }
+.rsvp-dialog { margin: auto; padding: 20px; width: min(540px, 94vw); max-height: 90svh; overflow: auto; border: 1px solid var(--edge); border-radius: var(--radius-l); background: #fcfaf6; }
+.rsvp-dialog::backdrop { background: #21192380;  }
+.close-rsvp { display: block; margin-inline-start: auto; padding: 10px 18px; border: 1px solid var(--edge); border-radius: var(--radius-l); }
 .inline-rsvp .account-card { padding: 14px; border: 0; box-shadow: none; margin: 0; }
 .template-filters { display: flex; flex-wrap: wrap; gap: 8px; margin-block: 18px; }
-.template-filters button { border: 1px solid var(--edge); border-radius: 24px; padding: 8px 15px; }
+.template-filters button { border: 1px solid var(--edge); border-radius: var(--radius-l); padding: 8px 15px; }
 .template-filters button[aria-pressed=true] { background: var(--wine); color: white; }
 @media (max-width: 700px) {
   .host-events { grid-template-columns: minmax(0, 1fr); }
@@ -1473,7 +1538,7 @@ button, select, .account-page a { min-height: 44px; }
   .loading-brand svg { animation: brand-bloom 2.4s ease-in-out infinite; }
   .notice { animation: toast-arrive 220ms ease-out; }
   .template-mount canvas { transition: transform 280ms ease, box-shadow 280ms ease; }
-  .template:hover .template-mount canvas { transform: translateY(-5px) rotate(-1deg); box-shadow: 0 12px 24px #31212922; }
+  .template:hover .template-mount canvas { transform: translateY(-3px); }
   .check-label input:checked { animation: check-pop 180ms ease-out; }
   .preview-foot b { animation: veil-in 250ms ease-out; }
 }
@@ -1499,7 +1564,7 @@ button, select, .account-page a { min-height: 44px; }
 .editor-navigation button {
   padding: 12px 14px;
   border: 1px solid var(--edge);
-  border-radius: 12px;
+  border-radius: var(--radius-l);
   text-align: start;
   background: #fffefa;
 }
@@ -1523,20 +1588,20 @@ button, select, .account-page a { min-height: 44px; }
 .artifact-editor button, .save-template button, .personal-template button {
   padding: 9px 14px;
   border: 1px solid var(--edge);
-  border-radius: 10px;
+  border-radius: var(--radius-m);
 }
 .artifact-list button[aria-pressed=true] { color: white; background: var(--wine); }
-.artifact-editor fieldset { padding: 18px; border: 1px solid var(--edge); border-radius: 14px; min-width: 0; }
+.artifact-editor fieldset { padding: 18px; border: 1px solid var(--edge); border-radius: var(--radius-l); min-width: 0; }
 .layer-controls { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .layer-controls output { font-variant-numeric: tabular-nums; color: var(--muted); }
 .artifact-editor input[type=range] { width: 100%; min-height: 44px; accent-color: var(--wine); }
 .artifact-editor input:not([type=range]):not([type=checkbox]):not([type=color]), .artifact-editor select,
-.save-template input { min-height: 44px; width: 100%; padding: 10px; border: 1px solid var(--edge); border-radius: 8px; }
+.save-template input { min-height: 44px; width: 100%; padding: 10px; border: 1px solid var(--edge); border-radius: var(--radius-m); }
 .save-template { margin-block: 12px 20px; border-bottom: 1px solid var(--edge); padding-block: 10px; }
 .save-template summary { cursor: pointer; }
 .personal-template { display: flex; justify-content: space-between; gap: 12px; margin-block: 12px; }
 .personal-template > button:first-child { flex: 1; text-align: start; }
-.rsvp-settings fieldset { display: grid; gap: 14px; border-radius: 12px; }
+.rsvp-settings fieldset { display: grid; gap: 14px; border-radius: var(--radius-l); }
 .rsvp-settings fieldset > label { display: grid; gap: 5px; }
 .rsvp-settings .check-label { display: flex; }
 .delete-invitation { margin-block-start: 20px; }

@@ -19,8 +19,12 @@ export interface VisualArtifact {
   colour: string;
   fill?: boolean;
   strokeWidth?: number;
+  tint?: boolean;
+  tintStrength?: number;
   hidden?: boolean;
   locked?: boolean;
+  animation?: { delay: number; duration: number; amount: number };
+  referenceIndex?: number;
   motion: "still" | "float" | "pulse" | "descend";
 }
 
@@ -37,11 +41,13 @@ export const artifactSchema = {
       width: { type: "number" }, height: { type: "number" },
       rotation: { type: "number" }, opacity: { type: "number" },
       colour: { type: "string", pattern: "^#[a-fA-F0-9]{6}$" },
+      referenceIndex: { type: "integer" },
+      animation: { type: "object", properties: { delay: { type: "number" }, duration: { type: "number" }, amount: { type: "number" } }, required: ["delay", "duration", "amount"], additionalProperties: false },
       fill: { type: "boolean" },
       strokeWidth: { type: "number" },
       motion: { type: "string", enum: ["still", "float", "pulse", "descend"] },
     },
-    required: ["label", "kind", "motif", "path", "prompt", "x", "y", "width", "height", "rotation", "opacity", "colour", "fill", "strokeWidth", "motion"],
+    required: ["label", "kind", "motif", "path", "prompt", "x", "y", "width", "height", "rotation", "opacity", "colour", "fill", "strokeWidth", "referenceIndex", "animation", "motion"],
     additionalProperties: false,
   },
 };
@@ -54,6 +60,8 @@ export function parseArtifacts(value: unknown, limit: number, imagesAllowed: boo
         !item.label.trim() || item.label.length > 80 || typeof item.prompt !== "string" ||
         item.prompt.length > 1000 || typeof item.path !== "string" ||
         !/^#[0-9a-f]{6}$/i.test(item.colour) ||
+        (item.referenceIndex !== undefined && (!Number.isInteger(item.referenceIndex) || item.referenceIndex < 0 || item.referenceIndex > 5)) ||
+        (item.animation !== undefined && (!item.animation || ![item.animation.delay, item.animation.duration, item.animation.amount].every(Number.isFinite) || item.animation.delay < 0 || item.animation.delay > 10 || item.animation.duration < .3 || item.animation.duration > 12 || item.animation.amount < 0 || item.animation.amount > 3)) ||
         (item.fill !== undefined && typeof item.fill !== "boolean") ||
         (item.strokeWidth !== undefined && (!Number.isFinite(item.strokeWidth) || item.strokeWidth < 0 || item.strokeWidth > 12)) ||
         ![item.x, item.y, item.width, item.height, item.rotation, item.opacity].every(Number.isFinite) ||

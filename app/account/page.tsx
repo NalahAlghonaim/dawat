@@ -4,7 +4,10 @@ import { supabase } from "../../lib/supabase/browser";
 import { loadDraft, saveDraft } from "../../lib/drafts";
 import { packCloudDraft, unpackCloudDraft } from "../../lib/cloud-draft";
 import { hostedGuestPage } from "../../lib/export";
-import { guestPath, whatsAppUrl, emailInvitationUrl } from "../../lib/invitation-links";
+import { guestPath, emailInvitationUrl } from "../../lib/invitation-links";
+import { shareOrigin } from "../../lib/site";
+import { GuestList } from "../../components/GuestList";
+import { WhatsAppShare } from "../../components/WhatsAppShare";
 import { AccountShell, useAccountLanguage } from "../../components/AccountShell";
 import { HostRsvpSettings } from "../../components/HostRsvpSettings";
 import { AccountData } from "../../components/AccountData";
@@ -35,6 +38,7 @@ export default function Account() {
   const [open, setOpen] = useState("");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [copied, setCopied] = useState("");
   const [loadError, setLoadError] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -68,10 +72,10 @@ export default function Account() {
     try { await run(); }
     catch (error) {
       if (error instanceof Error && error.message === "draft-size") {
-        setMessage(t("المسودة كبيرة جدًا للحفظ في الحساب. قلّل عدد الصور أو اختر مقطعًا من المكتبة. نسخة الجهاز محفوظة.", "This draft exceeds the account size limit. Remove a reference or choose library audio. Your device copy is still available."));
+        setMessage(t("المسودة كبيرة على الحساب. خففوا الصور أو اختاروا مقطع من المكتبة. نسختك على الجهاز محفوظة.", "This draft exceeds the account size limit. Remove a reference or choose library audio. Your device copy is still available."));
       } else if (error instanceof Error && error.message === "page-size") {
-        setMessage(t("حجم الدعوة يتجاوز حد النشر. اختَر تصميمًا أخف أو صدّر الصفحة من الاستوديو.", "This invitation exceeds the sharing size limit. Use lighter artwork or export the guest page from the studio."));
-      } else setMessage(t("تعذّر إتمام الطلب. تحقّق من الاتصال ثم أعد المحاولة.", "Could not complete this action. Check your connection and try again."));
+        setMessage(t("الدعوة أكبر من حد النشر. اختاروا تصميم أخف أو حمّلوا الصفحة من الاستوديو.", "This invitation exceeds the sharing size limit. Use lighter artwork or export the guest page from the studio."));
+      } else setMessage(t("ما ضبط الطلب. تأكدوا من النت وجرّبوا مرة ثانية.", "Could not complete this action. Check your connection and try again."));
     } finally { setBusy(false); }
   }
   async function saveCurrent(asNew = false) {
@@ -92,7 +96,7 @@ export default function Account() {
       await saveDraft({ ...draft, cloudId: result.data, cloudOwner: host!.id });
     }
     setSearch(""); setFilter("all"); setPage(0); refresh();
-    setMessage(t("حُفظت المسودة. لتحديث الرابط المفعّل، اختاري تحديث الدعوة المنشورة.", "Draft changes saved. Use Update live invitation to refresh an active link."));
+    setMessage(t("انحفظت المسودة. عشان يتحدّث الرابط عند ضيوفك، اضغطوا «تحديث الدعوة المنشورة».", "Draft changes saved. Use Update live invitation to refresh an active link."));
   }
   async function storedDraft(id: string) {
     const result = await supabase()!.from("invitation_drafts").select("payload").eq("invitation_id", id).single();
@@ -117,16 +121,16 @@ export default function Account() {
     setMessage(updates.published ? t("رابط الضيوف جاهز للمشاركة.", "Your guest link is ready to share.") : t("أُوقف رابط الضيوف.", "Guest link disabled."));
   }
   function shareUrl(event: Event) {
-    return new URL(guestPath(event.id, event.language), location.origin).href;
+    return new URL(guestPath(event.id, event.language), shareOrigin()).href;
   }
   return <AccountShell language={language}>
     <div className="host-heading">
       <div><p className="eyebrow">{t("مساحتك الخاصة", "Your workspace")}</p><h1>{t("دعواتي", "My invitations")}</h1>
-        <p className="host-description">{t("صمّمي، شاركي، وتابعي من سيحضر.", "Create, share, and see who’s coming.")}</p></div>
-      <a className="primary host-create" href={"/?lang=" + language}>{t("تصميم دعوة", "Create invitation")} <span aria-hidden="true">+</span></a>
+        <p className="host-description">{t("صمّموا، أرسلوا لضيوفكم، وتابعوا مين بيحضر.", "Design, send to your guests, and see who’s coming.")}</p></div>
+      <a className="primary host-create" href={"/studio?lang=" + language}>{t("تصميم دعوة", "Create invitation")} <span aria-hidden="true">+</span></a>
     </div>
     {host && <section className="host-draft-bar" aria-label={t("مسودة الاستوديو", "Studio draft")}>
-      <div><strong>{t("مسودتك في الاستوديو", "Your studio draft")}</strong><p>{t("احفظي أحدث تعديلاتك في حسابك قبل المشاركة.", "Save your latest edits to your account before sharing.")}</p></div>
+      <div><strong>{t("مسودتك في الاستوديو", "Your studio draft")}</strong><p>{t("احفظوا أحدث تعديلاتك في حسابك قبل المشاركة.", "Save your latest edits to your account before sharing.")}</p></div>
       <button className="primary" disabled={busy} onClick={() => action(() => saveCurrent())}>{t("حفظ المسودة", "Save draft")}</button>
       <details className="host-menu"><summary>{t("خيارات", "Options")}</summary><div>
         <button disabled={busy} onClick={() => action(() => saveCurrent(true))}>{t("حفظ كدعوة جديدة", "Save as new invitation")}</button>
@@ -138,51 +142,54 @@ export default function Account() {
         <small dir="ltr">{host.email}</small>
       </div></details>
     </section>}
-    <p className="host-notice" role="status" aria-live="polite">{message || (busy ? t("جارٍ تنفيذ الطلب…", "Working…") : "")}</p>
+    <p className="host-notice" role="status" aria-live="polite">{message || (busy ? t("لحظة…", "Working…") : "")}</p>
     {host && <div className="host-browser">
-      <label className="host-search"><span className="sr-only">{t("بحث في الدعوات", "Search invitations")}</span><input type="search" value={search} maxLength={100} placeholder={t("ابحثي عن دعوة…", "Find an invitation…")} onChange={event => setSearch(event.target.value)} /></label>
+      <label className="host-search"><span className="sr-only">{t("بحث في الدعوات", "Search invitations")}</span><input type="search" value={search} maxLength={100} placeholder={t("ابحثوا عن دعوة…", "Find an invitation…")} onChange={event => setSearch(event.target.value)} /></label>
       <div className="host-filters" role="group" aria-label={t("حالة الدعوة", "Invitation status")}>
         {([['all', t("الكل", "All")], ['live', t("منشورة", "Live")], ['draft', t("مسودات", "Drafts")]] as const).map(([key, label]) =>
           <button key={key} aria-pressed={filter === key} onClick={() => { setPage(0); setFilter(key); }}>{label}</button>)}
       </div>
       <button className="host-refresh" disabled={busy || !loaded} onClick={refresh}>{t("تحديث", "Refresh")}</button>
     </div>}
-    {loadError ? <div className="host-empty" role="alert"><p>{t("تعذّر تحميل الدعوات. حاولي مجددًا.", "Invitations could not load. Please try again.")}</p><button onClick={refresh}>{t("إعادة المحاولة", "Try again")}</button></div>
-      : !loaded ? <div className="host-loading" role="status" aria-live="polite"><span className="host-loading-mark" aria-hidden="true"><Icon name="flower" size={30} /></span>{t("جارٍ تحميل الدعوات…", "Loading invitations…")}</div>
+    {loadError ? <div className="host-empty" role="alert"><p>{t("ما قدرنا نجيب دعواتك. جرّبوا مرة ثانية.", "Invitations could not load. Please try again.")}</p><button onClick={refresh}>{t("إعادة المحاولة", "Try again")}</button></div>
+      : !loaded ? <div className="host-loading" role="status" aria-live="polite"><span className="host-loading-mark" aria-hidden="true"><Icon name="flower" size={30} /></span>{t("نجيب دعواتك…", "Loading invitations…")}</div>
       : !host ? <section className="account-card host-empty">
         <h2>{t("كل دعواتك في مكان واحد", "A home for your invitations")}</h2>
-        <p>{t("احفظي تصاميمك وشاركي الروابط وتابعي ردود ضيوفك.", "Save designs, share guest links, and keep track of replies.")}</p>
+        <p>{t("احفظوا تصاميمك وشاركوا الروابط وتابعوا ردود ضيوفك.", "Save designs, share guest links, and keep track of replies.")}</p>
         <a className="primary" href={"/sign-in?lang=" + language}>{t("دخول أو إنشاء حساب", "Sign in or create an account")}</a>
-        {!supabase() && <p>{t("الحسابات بانتظار توصيل الخدمة.", "Accounts are awaiting connection.")}</p>}
+        {!supabase() && <p>{t("الحسابات مو جاهزة الحين.", "Accounts are awaiting connection.")}</p>}
       </section> : <>
       <p className="host-result-count" role="status">{total.toLocaleString(language === "ar" ? "ar-SA" : "en")} {t("دعوة", total === 1 ? "invitation" : "invitations")}</p>
       <div className="host-events">
         {!events.length && <div className="host-empty"><h2>{search || filter !== "all" ? t("لا توجد نتائج", "No matching invitations") : t("دعوتك الأولى تبدأ هنا", "Your first invitation starts here")}</h2>
-          <p>{search || filter !== "all" ? t("جرّبي كلمة أخرى أو اعرضي كل الدعوات.", "Try another search or show all invitations.") : t("صمّمي دعوة ثم احفظي المسودة لتظهر في حسابك.", "Create an invitation, then save the draft to see it here.")}</p>
+          <p>{search || filter !== "all" ? t("جرّبوا كلمة ثانية أو اعرضوا كل الدعوات.", "Try another search or show all invitations.") : t("صمّموا دعوة ثم احفظوا المسودة لتظهر في حسابك.", "Create an invitation, then save the draft to see it here.")}</p>
           {(search || filter !== "all") && <button onClick={() => { setSearch(""); setFilter("all"); setPage(0); }}>{t("عرض الكل", "Show all")}</button>}
         </div>}
         {events.map(event => <section className="account-card host-event" key={event.id} aria-labelledby={"event-" + event.id}>
-          <div className="host-event-heading"><span className="host-event-mark" aria-hidden="true">{event.published ? "↗" : "✧"}</span>
+          <div className="host-event-heading"><span className={"host-event-mark" + (event.published ? " is-live" : "")} aria-hidden="true">{Array.from(event.title.trim())[0] ?? "د"}</span>
             <div><span className={"host-status " + (event.published ? "is-live" : "")}>{event.published ? t("منشورة", "Live") : t("مسودة خاصة", "Private draft")}</span><h2 id={"event-" + event.id} dir="auto">{event.title}</h2></div></div>
           <div className="host-actions host-event-actions">
             <button className="primary" disabled={busy} onClick={() => action(async () => {
               const current = await loadDraft();
-              if (current && !current.sample && current.cloudId !== event.id && !window.confirm(t("فتح هذه الدعوة يستبدل المسودة المفتوحة على الجهاز. هل حفظتِها؟", "Opening this invitation replaces your current device draft. Have you saved it?"))) return;
-              await saveDraft(await storedDraft(event.id)); location.assign("/?lang=" + language);
+              if (current && !current.sample && current.cloudId !== event.id && !window.confirm(t("فتح هذه الدعوة يستبدل المسودة المفتوحة على الجهاز. حفظتوها؟", "Opening this invitation replaces your current device draft. Have you saved it?"))) return;
+              await saveDraft(await storedDraft(event.id)); location.assign("/studio?lang=" + language);
             })}>{t("تعديل الدعوة", "Edit invitation")}</button>
-            <button aria-expanded={open === event.id} aria-controls={"replies-" + event.id} onClick={() => setOpen(open === event.id ? "" : event.id)}>{t("الضيوف والردود", "Guests & replies")}</button>
+            <button aria-expanded={open === event.id} aria-controls={"replies-" + event.id} onClick={() => setOpen(open === event.id ? "" : event.id)}>{t("الضيوف والإرسال", "Guests & sending")}</button>
             {event.published ? <a href={guestPath(event.id, event.language)} target="_blank" rel="noreferrer">{t("فتح الدعوة", "View invitation")}</a>
               : <button disabled={busy} onClick={() => action(() => publish(event))}>{t("إنشاء رابط الضيوف", "Create guest link")}</button>}
           </div>
           {event.published && <div className="host-share" aria-label={t("مشاركة الدعوة", "Share invitation")}>
             <span>{t("مشاركة", "Share")}</span>
-            <a href={whatsAppUrl(event.title, shareUrl(event))} target="_blank" rel="noopener noreferrer">{t("واتساب", "WhatsApp")}</a>
+            <WhatsAppShare title={event.title} url={shareUrl(event)} language={event.language} ui={language} />
             <a href={emailInvitationUrl(event.title, shareUrl(event), language)}>{t("بريد إلكتروني", "Email invitation")}</a>
             <button disabled={busy} onClick={() => action(async () => {
               await navigator.clipboard.writeText(shareUrl(event)); setMessage(t("نُسخ الرابط.", "Link copied."));
-            })}>{t("نسخ الرابط", "Copy link")}</button>
+              setCopied(event.id); setTimeout(() => setCopied(current => current === event.id ? "" : current), 1800);
+            })}><span key={copied === event.id ? "done" : "idle"} className="swap">{copied === event.id ? t("نُسخ", "Copied") : t("نسخ الرابط", "Copy link")}</span></button>
           </div>}
           {open === event.id && <div id={"replies-" + event.id} className="host-guest-panel">
+            <GuestList event={event} language={language} onPublish={() => void action(() => publish(event))} />
+            <h3 className="replies-heading">{t("ردود الرابط العام", "Replies from the shared link")}</h3>
             <HostReplies id={event.id} language={language} revision={revision} />
             <button disabled={busy} onClick={() => action(() => exportGuestCsv(event.id))}>{t("تحميل قائمة الضيوف CSV", "Download guest list CSV")}</button>
             <details className="host-rsvp-settings"><summary>{t("إعدادات الردود", "RSVP settings")}</summary><HostRsvpSettings id={event.id} language={language} onSaved={refresh} /></details>
@@ -190,7 +197,7 @@ export default function Account() {
           <details className="delete-invitation"><summary>{t("خيارات الدعوة", "Invitation options")}</summary>
             {event.published && <div className="host-actions"><button disabled={busy} onClick={() => action(() => publish(event, true))}>{t("تحديث الدعوة المنشورة", "Update live invitation")}</button>
               <button disabled={busy} onClick={() => action(() => publish(event))}>{t("إيقاف رابط الضيوف", "Disable guest link")}</button></div>}
-            <p>{t("حذف الدعوة يزيل المسودة والردود ويوقف الرابط نهائيًا.", "Deleting removes this invitation, its draft and replies, and disables the link permanently.")}</p>
+            <p>{t("إذا حذفتوا الدعوة تنحذف مسودتها وردودها ويوقف رابطها، وما نقدر نرجعها.", "Deleting removes this invitation, its draft and replies, and disables the link permanently.")}</p>
             <button className="danger-action" disabled={busy} onClick={() => {
               if (!window.confirm(t("حذف الدعوة وردودها نهائيًا؟", "Permanently delete this invitation and its replies?"))) return;
               void action(async () => {

@@ -87,12 +87,12 @@ export function MusicLibrary({
       </div>
       <p>
         {t(
-          "اسمعي المقطع، ثم اختاريه لدعوتك.",
+          "اسمعوا المقطع، ثم اختاروه لدعوتك.",
           "Listen to a track, then choose it for your invitation.",
         )}
       </p>
       <label className="music-search">
-        {t("ابحثي عن إحساس أو لحن", "Find a mood or a track")}
+        {t("ابحثوا عن إحساس أو لحن", "Find a mood or a track")}
         <input type="search" value={search} placeholder={t("مبهج، رومانسي، فانكي…", "Happy, funky, romantic…")}
           onChange={event => { controller.current?.stop(); setSearch(event.target.value); }} />
       </label>
@@ -166,12 +166,12 @@ export function MusicLibrary({
             </li>
           ))}
       </ul>
-      {!tracks.length && <div className="music-empty"><p>{t("لا توجد نتائج. جرّبي إحساسًا آخر أو أزيلي التصفية.", "No matches. Try another mood or clear the filters.")}</p>
+      {!tracks.length && <div className="music-empty"><p>{t("لا توجد نتائج. جرّبوا إحساسًا آخر أو أزيلوا التصفية.", "No matches. Try another mood or clear the filters.")}</p>
         <button type="button" onClick={() => { setCategory("all"); setMood("all"); setSearch(""); }}>{t("عرض الكل", "Show all tracks")}</button></div>}
       {audition.status === "error" && (
         <p role="alert">
           {t(
-            "تعذّر تشغيل المقطع. جرّبي مرة ثانية.",
+            "المقطع ما اشتغل. جرّبوا مرة ثانية.",
             "The preview could not play. Try again.",
           )}
         </p>

@@ -5,6 +5,7 @@ import {
   timeLabel,
   videoSeconds,
   type Draft,
+  type Invitation,
 } from "../lib/invitation";
 import { guestPage } from "../lib/export";
 import { guestSoundtrack, soundtrackBuffer } from "../lib/sound";
@@ -22,6 +23,8 @@ export function Preview({
   draft,
   title,
   onReview,
+  editing = false,
+  onChange,
   libraryOpen,
   onPalette,
   loading,
@@ -30,11 +33,16 @@ export function Preview({
   draft: Draft;
   title: string;
   onReview: () => void;
+  editing?: boolean;
+  onChange?: (invitation: Invitation) => void;
   libraryOpen: boolean;
   onPalette: () => void;
   loading: string | null;
   progress?: number;
 }) {
+  const drag = useRef<{ id: string; x: number; y: number; clientX: number; clientY: number; surface: HTMLCanvasElement } | null>(null);
+  const [selectedElement, setSelectedElement] = useState("");
+  const [dragPosition, setDragPosition] = useState<{ id: string; x: number; y: number } | null>(null);
   const ref = useRef<HTMLCanvasElement>(null),
     dialog = useRef<HTMLDialogElement>(null);
   const [layers, setLayers] = useState<Layers | null>(null),
@@ -164,8 +172,22 @@ export function Preview({
     return () => cancelAnimationFrame(frame);
   }, [layers, playing, duration]);
   const loadingLabel = loading ?? (preparing
-    ? t("جارٍ تجهيز الصوت…", "Preparing the soundtrack…")
-    : rendering && !error ? t("جارٍ رسم المعاينة…", "Rendering your preview…") : null);
+    ? t("نجهّز الصوت…", "Preparing the soundtrack…")
+    : rendering && !error ? t("نجهّز المعاينة…", "Rendering your preview…") : null);
+  const visibleArtifacts = (inv.artifacts ?? []).slice(0, 5 - (inv.artwork ? 1 : 0) - (inv.foreground ? 1 : 0)).filter(item => !item.hidden && item.opacity > 0 && (item.kind !== "image" || item.image));
+  function selectElement(id: string) {
+    setSelectedElement(id);
+    window.dispatchEvent(new CustomEvent("dawat-select-layer", { detail: { id } }));
+  }
+  function paintDrag(id: string, x: number, y: number) {
+    const index = visibleArtifacts.findIndex(item => item.id === id), current = drag.current;
+    if (!current || !layers?.artifacts?.[index] || !ref.current) return;
+    const item = visibleArtifacts[index], source = layers.artifacts[index].surface;
+    const context = current.surface.getContext("2d")!;
+    context.clearRect(0, 0, current.surface.width, current.surface.height);
+    context.drawImage(source, (x - item.x) * source.width / 540, (y - item.y) * source.height / 960);
+    drawFrame(ref.current, { ...layers, artifacts: layers.artifacts.map((layer, i) => i === index ? { ...layer, surface: current.surface } : layer) });
+  }
   const desc = [
     inv.facts.title,
     inv.facts.names,
@@ -228,10 +250,49 @@ export function Preview({
             aria-label={desc}
             role="img"
           />
+          {editing && !playing && !loadingLabel && <div className="preview-layer-handles">
+            {visibleArtifacts.map(item => <button key={item.id} type="button" className={"preview-layer-handle" + (selectedElement === item.id ? " selected" : "")}
+              aria-label={t("تحريك ", "Move ") + item.label + t(". استخدموا الأسهم للتحريك.", ". Use arrow keys to move.")} aria-disabled={Boolean(item.locked)}
+              style={{ touchAction: item.locked ? "pan-y" : "none", left: ((dragPosition?.id === item.id ? dragPosition.x : item.x) / 540 * 100) + "%", top: ((dragPosition?.id === item.id ? dragPosition.y : item.y) / 960 * 100) + "%", width: item.width / 540 * 100 + "%", height: item.height / 960 * 100 + "%", transform: "translate(-50%, -50%) rotate(" + item.rotation + "deg)" }}
+              onFocus={() => selectElement(item.id)}
+              onKeyDown={event => {
+                if (item.locked || !onChange || !["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+                event.preventDefault(); const step = event.shiftKey ? 10 : 2;
+                const x = Math.max(0, Math.min(540, item.x + (event.key === "ArrowRight" ? step : event.key === "ArrowLeft" ? -step : 0)));
+                const y = Math.max(0, Math.min(960, item.y + (event.key === "ArrowDown" ? step : event.key === "ArrowUp" ? -step : 0)));
+                onChange({ ...inv, artifacts: inv.artifacts?.map(layer => layer.id === item.id ? { ...layer, x, y } : layer) });
+              }}
+              onPointerDown={event => {
+                selectElement(item.id);
+                if (item.locked || !layers || !ref.current || !onChange || event.button !== 0) return;
+                event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId);
+                const surface = document.createElement("canvas"); surface.width = ref.current.width; surface.height = ref.current.height;
+                drag.current = { id: item.id, x: item.x, y: item.y, clientX: event.clientX, clientY: event.clientY, surface };
+              }}
+              onPointerMove={event => {
+                const current = drag.current;
+                if (!current || current.id !== item.id || !ref.current) return;
+                const rect = ref.current.getBoundingClientRect();
+                const x = Math.max(0, Math.min(540, current.x + (event.clientX - current.clientX) * 540 / rect.width));
+                const y = Math.max(0, Math.min(960, current.y + (event.clientY - current.clientY) * 960 / rect.height));
+                setDragPosition({ id: item.id, x, y }); paintDrag(item.id, x, y);
+              }}
+              onPointerUp={event => {
+                const current = drag.current;
+                if (!current || current.id !== item.id || !ref.current) return;
+                const rect = ref.current.getBoundingClientRect();
+                const x = Math.max(0, Math.min(540, current.x + (event.clientX - current.clientX) * 540 / rect.width));
+                const y = Math.max(0, Math.min(960, current.y + (event.clientY - current.clientY) * 960 / rect.height));
+                drag.current = null; setDragPosition(null);
+                if (x !== item.x || y !== item.y) onChange?.({ ...inv, artifacts: inv.artifacts?.map(layer => layer.id === item.id ? { ...layer, x, y } : layer) });
+              }}
+              onPointerCancel={() => { drag.current = null; setDragPosition(null); if (layers && ref.current) drawFrame(ref.current, layers); }}
+            ><span aria-hidden="true">✥</span></button>)}
+          </div>}
         </div>
         {error && (
           <p role="alert">
-            {t("تعذّر تحميل المعاينة.", "Preview could not load.")}{" "}
+            {t("المعاينة ما فتحت.", "Preview could not load.")}{" "}
             <button type="button" onClick={() => setRetry(value => value + 1)}>{t("إعادة المحاولة", "Retry")}</button>
           </p>
         )}
@@ -291,7 +352,7 @@ export function Preview({
       {audioError && (
         <p role="alert">
           {t(
-            "تعذّر تشغيل الصوت. جرّبي اختيار الملف مجددًا.",
+            "الصوت ما اشتغل. جرّبوا تختارون الملف مرة ثانية.",
             "Audio preview failed. Try choosing the file again.",
           )}
         </p>
@@ -326,8 +387,8 @@ export function Preview({
             onLoad={() => setDialogLoading(false)}
           />
         )}
-        {dialogError && <p role="alert">{t("تعذّر فتح المعاينة. أغلقيها وحاولي من جديد.", "This preview could not open. Close it and try again.")}</p>}
-        {dialogLoading && <LoadingVeil label={t("جارٍ فتح المعاينة…", "Opening your preview…")} language={draft.ui} />}
+        {dialogError && <p role="alert">{t("المعاينة ما فتحت. سكّروها وجرّبوا مرة ثانية.", "This preview could not open. Close it and try again.")}</p>}
+        {dialogLoading && <LoadingVeil label={t("نفتح المعاينة…", "Opening your preview…")} language={draft.ui} />}
         </div>
       </dialog>
     </section>

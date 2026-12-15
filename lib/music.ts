@@ -1,6 +1,8 @@
+import { extraMusic } from "./music-extra";
 import type { Soundtrack } from "./invitation";
 
 export const occasions = [
+  { id: "anniversary", ar: "ذكرى سنوية", en: "Anniversary" },
   { id: "wedding", ar: "زفاف", en: "Wedding" },
   { id: "engagement", ar: "مِلكة وخطوبة", en: "Engagement" },
   { id: "graduation", ar: "تخرّج", en: "Graduation" },
@@ -39,7 +41,7 @@ const originalMusic: BaseTrack[] = [
     ar: "أنغام الهارب",
     en: "Style of Harp",
     artist: "Umplix",
-    source: "https://opengameart.org/content/style-of-harp",
+    source: "https://www.opengameart.org/content/style-of-harp",
   },
   {
     id: "variation-13",
@@ -55,7 +57,7 @@ const originalMusic: BaseTrack[] = [
     ar: "إلهام",
     en: "Revelation",
     artist: "Indieteur",
-    source: "https://opengameart.org/content/revelation",
+    source: "https://www.opengameart.org/content/revelation",
   },
   {
     id: "variation-7",
@@ -79,7 +81,7 @@ const originalMusic: BaseTrack[] = [
     ar: "فرحة",
     en: "Happy",
     artist: "Alex McCulloch",
-    source: "https://opengameart.org/content/happy",
+    source: "https://www.opengameart.org/content/happy",
   },
   {
     id: "variation-1",
@@ -99,6 +101,10 @@ const originalMusic: BaseTrack[] = [
   },
 ];
 export const moods = [
+  { id: "lofi", ar: "لوفاي", en: "Lo-fi" },
+  { id: "cozy", ar: "دافئ", en: "Cozy" },
+  { id: "reflective", ar: "تأملي", en: "Reflective" },
+  { id: "energetic", ar: "حيوي", en: "Energetic" },
   { id: "romantic", ar: "رومانسي", en: "Romantic" },
   { id: "happy", ar: "مبهج", en: "Happy" },
   { id: "funky", ar: "فانكي", en: "Funky" },
@@ -132,34 +138,35 @@ export const music: Track[] = [
   }),
   {
     id: "funky-startup", occasion: "launch", occasions: ["launch", "birthday", "graduation"],
-    ar: "بداية فانكي", en: "Funky Startup", artist: "Ado", source: "https://opengameart.org/content/funky-startup",
+    ar: "بداية فانكي", en: "Funky Startup", artist: "Ado", source: "https://www.opengameart.org/content/funky-startup",
     moods: ["funky", "playful", "happy"], description: { ar: "مقدمة فانكي قصيرة وجريئة لافتتاح مرح.", en: "A short, punchy funk intro for a playful opening." },
   },
   {
     id: "short-jazz", occasion: "dinner", occasions: ["dinner", "launch", "birthday"],
-    ar: "جاز قصير", en: "Short Jazz", artist: "Alex McCulloch", source: "https://opengameart.org/content/short-jazz",
+    ar: "جاز قصير", en: "Short Jazz", artist: "Alex McCulloch", source: "https://www.opengameart.org/content/short-jazz",
     moods: ["jazz", "elegant"], description: { ar: "جاز بطابع سينمائي، مناسب لعشاء أو سهرة.", en: "Jazz with a cinematic character for a dinner or evening gathering." },
   },
   {
     id: "feel-good", occasion: "baby", occasions: ["baby", "dinner", "birthday"],
-    ar: "مزاج لطيف", en: "Feel Good", artist: "annandistance", source: "https://opengameart.org/content/feel-good-slow-ambient-track-with-a-beat",
+    ar: "مزاج لطيف", en: "Feel Good", artist: "annandistance", source: "https://www.opengameart.org/content/feel-good-slow-ambient-track-with-a-beat",
     moods: ["calm", "ambient", "happy"], description: { ar: "أجواء دافئة مع إيقاع بطيء وخفيف.", en: "Cozy ambient textures with a gentle, slow beat." },
   },
   {
     id: "sunny-side-up", occasion: "birthday", occasions: ["birthday", "graduation", "eid", "dinner"],
-    ar: "صباح مشمس", en: "Sunny Side Up", artist: "Alex McCulloch", source: "https://opengameart.org/content/sunny-side-up",
+    ar: "صباح مشمس", en: "Sunny Side Up", artist: "Alex McCulloch", source: "https://www.opengameart.org/content/sunny-side-up",
     moods: ["happy", "playful", "jazz"], description: { ar: "جاز مرح لأجواء مشرقة ولمّة الأصدقاء.", en: "Playful gypsy jazz for a bright gathering with friends." },
   },
   {
     id: "look-up", occasion: "dinner", occasions: ["dinner", "engagement", "launch"],
-    ar: "نظرة للأعلى", en: "Look Up", artist: "Alex McCulloch", source: "https://opengameart.org/content/look-up",
+    ar: "نظرة للأعلى", en: "Look Up", artist: "Alex McCulloch", source: "https://www.opengameart.org/content/look-up",
     moods: ["jazz", "calm", "elegant"], description: { ar: "جاز غيتار لطيف لدعوة عصرية مريحة.", en: "Easygoing guitar jazz for a relaxed, contemporary invitation." },
   },
   {
     id: "sunset-plains", occasion: "wedding", occasions: ["wedding", "baby", "dinner", "engagement"],
-    ar: "سهول الغروب", en: "Sunset Plains", artist: "Yoiyami", source: "https://opengameart.org/content/sunset-plains",
+    ar: "سهول الغروب", en: "Sunset Plains", artist: "Yoiyami", source: "https://www.opengameart.org/content/sunset-plains",
     moods: ["ambient", "calm", "romantic"], description: { ar: "غيتار ناعم وخلفية حالمة لأجواء هادئة.", en: "Gentle guitar and drifting ambient pads for a peaceful atmosphere." },
   },
+  ...extraMusic,
 ];
 
 export function searchableTrack(track: Track) {
@@ -172,7 +179,7 @@ export function normaliseMusicSearch(value: string) {
 }
 
 export const musicCatalogue = music.map(track => ({
-  id: track.id, occasions: track.occasions, moods: track.moods, description: track.description.en,
+  id: track.id, title: track.en, occasions: track.occasions, moods: track.moods, description: track.description.en, clipSeconds: 20,
 }));
 
 export function selectedTrack(sound?: Soundtrack) {
