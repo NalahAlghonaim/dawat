@@ -1,6 +1,7 @@
 import { requestDatabase } from "../../../lib/supabase/server";
 import { channels, sendEmails, sendWhatsApp, type Outgoing } from "../../../lib/senders";
 import { fillMerge, guestValues } from "../../../lib/merge";
+import type { EmailColours } from "../../../lib/senders";
 import { personalPath, serverOrigin } from "../../../lib/site";
 import { validInvitationId } from "../../../lib/invitation-links";
 import type { Language } from "../../../lib/invitation";
@@ -15,7 +16,7 @@ export async function GET() {
   return json(channels());
 }
 
-type Guest = { id: string; token: string; first_name: string | null; last_name: string | null; full_name: string; email: string | null; phone: string | null };
+type Guest = { id: string; token: string; prefix: string | null; first_name: string | null; last_name: string | null; full_name: string; email: string | null; phone: string | null };
 
 export async function POST(request: Request) {
   const database = requestDatabase(request);
@@ -23,7 +24,7 @@ export async function POST(request: Request) {
   const { data: { user } } = await database.auth.getUser(request.headers.get("authorization")!.slice(7));
   if (!user || user.is_anonymous || !user.email_confirmed_at) return json({ error: "sign_in_required" }, 401);
   const body = await request.json().catch(() => null) as {
-    invitation?: string; channel?: string; guests?: unknown; message?: string; subject?: string;
+    invitation?: string; channel?: string; guests?: unknown; message?: string; subject?: string; language?: string;
   } | null;
   const channel = body?.channel === "email" || body?.channel === "whatsapp" ? body.channel : null;
   const ids = Array.isArray(body?.guests) ? body.guests.filter((id): id is string => typeof id === "string" && validInvitationId(id)).slice(0, 25) : [];
@@ -36,8 +37,9 @@ export async function POST(request: Request) {
   if (event.error || !event.data) return json({ error: "invitation_missing" }, 404);
   if (!event.data.published) return json({ error: "not_published" }, 409);
   const invitation = event.data;
-  const language = invitation.language as Language;
-  const listed = await database.from("guests").select("id,token,first_name,last_name,full_name,email,phone")
+  // The message is written in the language the host chose for it, which may differ from the card's.
+  const language: Language = body.language === "ar" || body.language === "en" ? body.language : invitation.language as Language;
+  const listed = await database.from("guests").select("id,token,prefix,first_name,last_name,full_name,email,phone")
     .eq("invitation_id", body.invitation).in("id", ids);
   if (listed.error) return json({ error: "guests_unavailable" }, 500);
   const guests = (listed.data as Guest[]).filter(g => channel === "email" ? g.email : g.phone);
@@ -51,15 +53,16 @@ export async function POST(request: Request) {
   const batch = guests.slice(0, Number(allowance.data));
   const origin = serverOrigin(request);
   const preview = /^https:\/\//.test(origin) ? origin + "/i/" + invitation.id + "/preview.jpg" : null;
-  const fallback = { first_name: "", last_name: "", name: "" };
   let errors: (string | null)[];
   if (channel === "email") {
+    const palette = await database.rpc("invitation_colours", { p_invitation: invitation.id });
+    const colours = palette.error ? null : palette.data as EmailColours | null;
     const mails: Outgoing[] = batch.map(guest => {
-      const values = guestValues({ first_name: guest.first_name, last_name: guest.last_name, name: guest.full_name }, fallback);
+      const values = guestValues({ prefix: guest.prefix, first_name: guest.first_name, last_name: guest.last_name, name: guest.full_name });
       const link = origin + personalPath(guest.token);
       const text = fillMerge(message, values).replace(/\{link\}/g, link).trim();
       return {
-        to: guest.email!, link, preview, language, title: invitation.title, replyTo: user.email ?? undefined,
+        to: guest.email!, link, preview, language, colours, title: invitation.title, replyTo: user.email ?? undefined,
         subject: fillMerge(subject, values) || (language === "ar" ? "دعوة: " : "You're invited: ") + invitation.title,
         message: text || (language === "ar" ? "يسعدنا حضورك." : "We would love you to join us."),
       };
@@ -68,7 +71,7 @@ export async function POST(request: Request) {
   } else {
     errors = [];
     for (const guest of batch) {
-      const values = guestValues({ first_name: guest.first_name, last_name: guest.last_name, name: guest.full_name }, fallback);
+      const values = guestValues({ prefix: guest.prefix, first_name: guest.first_name, last_name: guest.last_name, name: guest.full_name });
       errors.push(await sendWhatsApp(guest.phone!, values.first_name, invitation.title, guest.token, language));
     }
   }

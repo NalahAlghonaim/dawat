@@ -6,7 +6,7 @@ import { validInvitationId } from "./invitation-links";
 type PublicInvite = { title: string; language: Language; guest_html?: string };
 export type GuestInvite = {
   invitation: string; title: string; language: Language;
-  first_name: string | null; last_name: string | null; name: string;
+  prefix?: string | null; first_name: string | null; last_name: string | null; name: string;
   max_plus_ones: number; attending: boolean | null; plus_ones: number; replied_at: string | null; closed: boolean;
 };
 
@@ -71,7 +71,7 @@ export const guestInvitation = cache(async (value: string): Promise<GuestInvite 
 
 export async function guestLetter(value: string) {
   if (!validGuestToken(value)) return null;
-  const result = await rpc<{ html: string; first_name: string | null; last_name: string | null; name: string }>("guest_page", { p_token: value });
+  const result = await rpc<{ html: string; prefix?: string | null; first_name: string | null; last_name: string | null; name: string }>("guest_page", { p_token: value });
   return result === "missing" ? null : result;
 }
 

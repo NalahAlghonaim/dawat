@@ -11,28 +11,58 @@ export function channels() {
   };
 }
 
+export type EmailColours = { paper?: string | null; ink?: string | null; accent?: string | null; envelope?: string | null; desk?: string | null; seal?: string | null };
+
 export type Outgoing = {
   to: string; subject: string; message: string; link: string; preview: string | null;
-  language: Language; replyTo?: string; title: string;
+  language: Language; replyTo?: string; title: string; colours?: EmailColours | null;
 };
 
 const escape = (value: string) => value.replace(/[&<>"']/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]!);
 
+const hex = (value: string | null | undefined) => value && /^#[0-9a-f]{6}$/i.test(value) ? value.toLowerCase() : null;
+const rgb = (value: string) => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16));
+const luminance = (value: string) => {
+  const [r, g, b] = rgb(value).map(c => { const v = c / 255; return v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4; });
+  return .2126 * r + .7152 * g + .0722 * b;
+};
+export const contrast = (a: string, b: string) => {
+  const [x, y] = [luminance(a), luminance(b)].sort((m, n) => n - m);
+  return (x + .05) / (y + .05);
+};
+const mix = (a: string, b: string, amount: number) => "#" + rgb(a).map((c, i) => Math.round(c + (rgb(b)[i] - c) * amount).toString(16).padStart(2, "0")).join("");
+const readable = (background: string, preferred: string | null, minimum = 4.5) =>
+  preferred && contrast(background, preferred) >= minimum ? preferred : luminance(background) > .4 ? "#1f1a17" : "#fffdf9";
+
+// The email takes the invitation's own colours: the envelope around it, the card's paper inside, and its ink for words.
+export function emailPalette(colours?: EmailColours | null) {
+  const paper = hex(colours?.paper) ?? "#fffdf9";
+  const outside = hex(colours?.envelope) ?? hex(colours?.desk) ?? mix(paper, "#000000", .06);
+  const ink = readable(paper, hex(colours?.ink));
+  const button = [hex(colours?.seal), hex(colours?.accent), hex(colours?.envelope), ink].find(c => c && contrast(c, paper) >= 3) ?? ink;
+  return {
+    outside, paper, ink, button, buttonText: readable(button, paper),
+    edge: mix(paper, ink, .14), note: readable(outside, mix(outside, luminance(outside) > .4 ? "#000000" : "#ffffff", .62)),
+  };
+}
+
 export function emailHtml(mail: Outgoing) {
   const ar = mail.language === "ar";
   const dir = ar ? "rtl" : "ltr";
+  const c = emailPalette(mail.colours);
   const paragraphs = mail.message.split(/\n{2,}/).map(p => '<p style="margin:0 0 14px">' + escape(p).replace(/\n/g, "<br>") + "</p>").join("");
   const button = ar ? "افتحوا الدعوة" : "Open your invitation";
   const footer = ar ? "وصلتكم هذه الدعوة عن طريق دعوات. إذا ما كنتم تتوقعونها، تجاهلوها." : "This invitation was sent with Dawat. If you weren't expecting it, you can ignore it.";
-  return `<!doctype html><html lang="${mail.language}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escape(mail.subject)}</title></head>
-<body style="margin:0;background:#f4efe8;font-family:Georgia,'Times New Roman',serif;color:#2b2420">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f4efe8"><tr><td align="center" style="padding:28px 14px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#fffdf9;border:1px solid #e6dccf;border-radius:10px" dir="${dir}">
-${mail.preview ? `<tr><td style="padding:22px 22px 0" align="center"><a href="${escape(mail.link)}"><img src="${escape(mail.preview)}" width="300" alt="${escape(mail.title)}" style="display:block;width:300px;max-width:100%;height:auto;border-radius:6px"></a></td></tr>` : ""}
-<tr><td style="padding:24px 26px 8px;font-size:17px;line-height:1.6;text-align:${ar ? "right" : "left"}">${paragraphs}</td></tr>
-<tr><td style="padding:4px 26px 28px" align="center"><a href="${escape(mail.link)}" style="display:inline-block;background:#3b2a2f;color:#fffdf9;text-decoration:none;padding:13px 26px;border-radius:6px;font-size:16px;font-family:Arial,sans-serif">${button}</a></td></tr>
+  const font = ar ? "Tahoma,Arial,sans-serif" : "Georgia,'Times New Roman',serif";
+  return `<!doctype html><html lang="${mail.language}" dir="${dir}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light only"><title>${escape(mail.subject)}</title></head>
+<body style="margin:0;background:${c.outside};font-family:${font};color:${c.ink}">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${c.outside}" bgcolor="${c.outside}"><tr><td align="center" style="padding:32px 14px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:${c.paper};border:1px solid ${c.edge};border-radius:14px" bgcolor="${c.paper}" dir="${dir}">
+${mail.preview ? `<tr><td style="padding:24px 24px 0" align="center"><a href="${escape(mail.link)}"><img src="${escape(mail.preview)}" width="300" alt="${escape(mail.title)}" style="display:block;width:300px;max-width:100%;height:auto;border-radius:8px"></a></td></tr>` : ""}
+<tr><td style="padding:24px 28px 8px;font-size:17px;line-height:1.7;color:${c.ink};text-align:${ar ? "right" : "left"}">${paragraphs}</td></tr>
+<tr><td style="padding:4px 28px 30px" align="center"><a href="${escape(mail.link)}" style="display:inline-block;background:${c.button};color:${c.buttonText};text-decoration:none;padding:13px 28px;border-radius:8px;font-size:16px;font-family:Arial,sans-serif">${button}</a></td></tr>
 </table>
-<p style="max-width:520px;font:12px/1.5 Arial,sans-serif;color:#7a6e66;margin:16px auto 0">${footer}</p>
+<p style="max-width:520px;font:12px/1.6 Arial,sans-serif;color:${c.note};margin:16px auto 0" dir="${dir}">${footer}</p>
 </td></tr></table></body></html>`;
 }
 

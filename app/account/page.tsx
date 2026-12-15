@@ -13,7 +13,6 @@ import { HostRsvpSettings } from "../../components/HostRsvpSettings";
 import { AccountData } from "../../components/AccountData";
 import { exportGuestCsv } from "../../lib/guest-csv";
 import { Icon } from "../../components/Icon";
-import { HostReplies } from "../../components/HostReplies";
 import type { Language } from "../../lib/invitation";
 import "./host.css";
 
@@ -223,8 +222,6 @@ export default function Account() {
           </div>}
           {open === event.id && <div id={"replies-" + event.id} className="host-guest-panel">
             <GuestList event={event} language={language} onPublish={() => void action(() => publish(event))} />
-            <h3 className="replies-heading">{t("ردود الرابط العام", "Replies from the shared link")}</h3>
-            <HostReplies id={event.id} language={language} revision={revision} />
             <button disabled={busy} onClick={() => action(() => exportGuestCsv(event.id))}>{t("تحميل قائمة الضيوف CSV", "Download guest list CSV")}</button>
             <details className="host-rsvp-settings"><summary>{t("إعدادات الردود", "RSVP settings")}</summary><HostRsvpSettings id={event.id} language={language} onSaved={refresh} /></details>
           </div>}

@@ -118,8 +118,8 @@ body { -webkit-text-size-adjust: 100%; }
   .site-brand-mark { width: 36px; height: 36px; }
   .site-brand-mark svg { width: 24px; height: 24px; }
   .site-language { font-size: 13px; padding: 7px 10px; }
-  .site-navigation { order: 3; width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; }
-  .site-navigation a, .site-navigation button { padding: 9px 7px; font-size: 13px; }
+  .site-navigation { order: 3; width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+  .site-navigation a, .site-navigation button { padding: 8px 4px; font-size: 12.5px; white-space: normal; text-align: center; line-height: 1.25; }
   .site-footer { padding: 24px 18px; gap: 16px; align-items: start; }
   .site-footer nav { gap: 18px; }
   .account-page { padding: 28px 18px 44px; }

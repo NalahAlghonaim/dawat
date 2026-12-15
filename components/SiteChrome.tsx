@@ -4,7 +4,7 @@ import type { Language } from "../lib/invitation";
 
 export function SiteHeader({ language, languageHref, onLanguage, onStudio, onTemplates, active, disabled = false }: {
   language: Language; languageHref?: string; onLanguage?: () => void;
-  onStudio?: () => void; onTemplates?: () => void; active?: "studio" | "templates" | "account" | "support";
+  onStudio?: () => void; onTemplates?: () => void; active?: "studio" | "templates" | "account" | "guests" | "support";
   disabled?: boolean;
 }) {
   const ar = language === "ar";
@@ -23,6 +23,7 @@ export function SiteHeader({ language, languageHref, onLanguage, onStudio, onTem
         {onTemplates ? <button disabled={disabled} aria-current={active === "templates" ? "page" : undefined} onClick={onTemplates}>{ar ? "القوالب" : "Templates"}</button>
           : <a href={studio + "&view=templates"}>{ar ? "القوالب" : "Templates"}</a>}
         <a href={"/account?lang=" + language} aria-current={active === "account" ? "page" : undefined}>{ar ? "دعواتي" : "My invitations"}</a>
+        <a href={"/guests?lang=" + language} aria-current={active === "guests" ? "page" : undefined}>{ar ? "قوائم الضيوف" : "Guest lists"}</a>
       </nav>
       {onLanguage ? <button className="site-language" disabled={disabled} onClick={onLanguage}><Icon name="globe" size={17} />{ar ? "English" : "العربية"}</button>
         : <a className="site-language" href={languageHref ?? ("?lang=" + (ar ? "en" : "ar"))} lang={ar ? "en" : "ar"}><Icon name="globe" size={17} />{ar ? "English" : "العربية"}</a>}

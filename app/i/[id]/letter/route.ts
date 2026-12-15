@@ -7,5 +7,5 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
   const { id } = await params;
   const event = await publishedInvitation(id, true);
   // The shared link has no guest, so the envelope shows no name and magic fields keep the host's fallback.
-  return letterResponse(event?.guest_html, request, { addressee: "" });
+  return letterResponse(event?.guest_html, request, { addressee: "", prefix: "", last_name: "" });
 }

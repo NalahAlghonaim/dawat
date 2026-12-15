@@ -1,10 +1,11 @@
 // Reads a guest list from a CSV file or cells pasted from a spreadsheet, and guesses what each column holds.
 
-export const roles = ["full_name", "first_name", "last_name", "email", "phone", "plus_ones", "ignore"] as const;
+export const roles = ["full_name", "prefix", "first_name", "last_name", "email", "phone", "plus_ones", "ignore"] as const;
 export type Role = (typeof roles)[number];
 
 export const roleLabels: Record<Role, [string, string]> = {
   full_name: ["الاسم كامل", "Full name"],
+  prefix: ["اللقب", "Title, like Dr"],
   first_name: ["الاسم الأول", "First name"],
   last_name: ["اسم العائلة", "Last name"],
   email: ["الإيميل", "Email"],
@@ -20,10 +21,11 @@ export const countries = [
 ] as const;
 
 export type GuestDraft = {
-  full_name: string; first_name: string | null; last_name: string | null;
+  prefix: string | null; full_name: string; first_name: string | null; last_name: string | null;
   email: string | null; phone: string | null; allowed_plus_ones: number | null;
 };
-export type Skipped = { row: number; reason: "name" | "contact" | "duplicate" };
+export type Skipped = { row: number; reason: "name" | "duplicate" };
+export type GuestKey = { full_name: string; email: string | null; phone: string | null };
 
 const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/;
 const digitsOnly = (value: string) => value
@@ -64,6 +66,7 @@ export function looksLikePhone(value: string) {
 const headerWords: [Role, RegExp][] = [
   ["email", /e-?mail|بريد|ايميل|إيميل|الايميل|الإيميل/i],
   ["phone", /phone|mobile|cell|whats|tel\b|number|جوال|الجوال|هاتف|رقم|واتس|موبايل/i],
+  ["prefix", /^(title|prefix|salutation|honorific|اللقب|لقب|الصفة)$/i],
   ["first_name", /first|given|forename|الاسم الأول|الاول|الأول/i],
   ["last_name", /last|surname|family|العائلة|اللقب|الكنية/i],
   ["plus_ones", /plus|companion|party|seats|مرافق|المرافقين|عدد/i],
@@ -115,14 +118,21 @@ export function normalisePhone(raw: string, country: string) {
   return /^\+[1-9]\d{6,14}$/.test(value) ? value : null;
 }
 
-export function buildGuests(rows: string[][], header: boolean, map: Role[], country: string, existing: { email: string | null; phone: string | null; full_name: string }[] = []) {
+export const nameKey = (name: string) => name.normalize("NFKC").replace(/[\u064B-\u0652\u0640]/g, "").replace(/[أإآ]/g, "ا").replace(/ة\b/g, "ه").replace(/\s+/g, " ").trim().toLowerCase();
+
+// The same person: the same name with the same email or number, or the same name with no contact at all.
+// Different names may share one family number or email, so those stay separate people.
+export function personKeys(g: GuestKey) {
+  const name = nameKey(g.full_name);
+  const keys = [g.email && name + "|" + g.email.toLowerCase(), g.phone && name + "|" + g.phone].filter((key): key is string => !!key);
+  return keys.length ? keys : [name + "|"];
+}
+
+export function buildGuests(rows: string[][], header: boolean, map: Role[], country: string, existing: GuestKey[] = []) {
   const guests: GuestDraft[] = [];
   const skipped: Skipped[] = [];
-  // The same name with the same email or number is a repeat. Different names may share one family number.
   const seen = new Set<string>();
-  const keys = (name: string, email: string | null, phone: string | null) =>
-    [email && name.toLowerCase() + "|" + email, phone && name.toLowerCase() + "|" + phone].filter((key): key is string => !!key);
-  existing.forEach(g => keys(g.full_name, g.email, g.phone).forEach(key => seen.add(key)));
+  existing.forEach(g => personKeys(g).forEach(key => seen.add(key)));
   const column = (role: Role) => map.indexOf(role);
   rows.slice(header ? 1 : 0).forEach((row, index) => {
     const get = (role: Role) => column(role) >= 0 ? (row[column(role)] ?? "").trim() : "";
@@ -133,12 +143,12 @@ export function buildGuests(rows: string[][], header: boolean, map: Role[], coun
     const emailRaw = get("email").toLowerCase();
     const email = looksLikeEmail(emailRaw) ? emailRaw : null;
     const phone = get("phone") ? normalisePhone(get("phone"), country) : null;
-    if (!email && !phone) { skipped.push({ row: line, reason: "contact" }); return; }
-    const own = keys(full, email, phone);
+    const own = personKeys({ full_name: full, email, phone });
     if (own.some(key => seen.has(key))) { skipped.push({ row: line, reason: "duplicate" }); return; }
     own.forEach(key => seen.add(key));
     const plus = Number.parseInt(digitsOnly(get("plus_ones")), 10);
     guests.push({
+      prefix: get("prefix").slice(0, 40) || null,
       full_name: full,
       first_name: (first || (get("full_name") ? "" : full.split(" ")[0])).slice(0, 80) || null,
       last_name: last.slice(0, 80) || null,
@@ -149,10 +159,8 @@ export function buildGuests(rows: string[][], header: boolean, map: Role[], coun
   return { guests, skipped };
 }
 
+// Only a name is needed. Email and phone are optional, because some hosts share personal links themselves.
 export function canImport(map: Role[]) {
   const has = (role: Role) => map.includes(role);
-  return {
-    name: has("full_name") || has("first_name") || has("last_name"),
-    contact: has("email") || has("phone"),
-  };
+  return { name: has("full_name") || has("first_name") || has("last_name") };
 }

@@ -27,7 +27,7 @@ export function AccountShell({ children, language }: { children: ReactNode; lang
     document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   }, [language]);
   return <div className="app-frame" dir={language === "ar" ? "rtl" : "ltr"}>
-    <SiteHeader language={language} languageHref={languageHref} active={pathname === "/account" ? "account" : pathname === "/support" ? "support" : undefined} />
+    <SiteHeader language={language} languageHref={languageHref} active={pathname === "/account" ? "account" : pathname === "/guests" ? "guests" : pathname === "/support" ? "support" : undefined} />
     <main className="account-page" id="page-content">{children}</main>
     <SiteFooter language={language} />
   </div>;

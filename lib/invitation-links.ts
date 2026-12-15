@@ -20,7 +20,7 @@ export function signInDestination(search: string, language: Language) {
     if (target.origin !== base) return fallback;
     const parts = target.pathname.split("/");
     const rsvp = parts.length === 3 && parts[1] === "rsvp" && validInvitationId(parts[2]);
-    if (!rsvp && target.pathname !== "/account") return fallback;
+    if (!rsvp && target.pathname !== "/account" && target.pathname !== "/guests") return fallback;
     const lang = target.searchParams.get("lang");
     const send = target.pathname === "/account" && target.searchParams.get("send") === "1" ? "&send=1" : "";
     return target.pathname + "?lang=" + (lang === "ar" || lang === "en" ? lang : language) + send;
