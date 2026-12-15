@@ -211,7 +211,7 @@ export function BriefPanel({
           {t("صمّموا على جهازك بس", "Design privately on this device")}
         </label>
       )}
-      <p className="generation-budget">{t("التصميم من الوصف يحتاج حساب.", "Designing from a brief needs an account.")} <a href={"/sign-in?lang=" + draft.ui}>{t("سجّلوا دخولك", "Sign in")}</a></p>
+      <p className="generation-budget">{t("جرّبوا تصميم مجاني اليوم بدون حساب. ", "Try one free design today, no account needed. ")}<a href={"/sign-in?lang=" + draft.ui}>{t("سجّلوا دخولكم لتصاميم أكثر", "Sign in for more")}</a></p>
       <p className="generation-replace-note">{t("التصميم الجديد ياخذ مكان مسودتك الحالية، وبنسألك قبل.", "A new design replaces your current draft. We’ll check with you first.")}</p>
       <div className="generate-row">
         <button className="primary"

@@ -7,6 +7,7 @@ import { designWithClaude } from "../../../lib/claude-design";
 import { designScene } from "../../../lib/scene-ai";
 import type { VisualArtifact } from "../../../lib/artifacts";
 import { requestDatabase } from "../../../lib/supabase/server";
+import { createHash } from "node:crypto";
 export const maxDuration = 300;
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -87,13 +88,19 @@ export async function POST(req: Request) {
   const paid = provider !== "local" || input.illustration;
   const requestId = crypto.randomUUID();
   let allowance: { remaining: number; imagesRemaining: number } | null = null;
+  let trial = false;
   if (paid) {
-    if (!database) return json({ error: "sign_in" }, 401);
-    const { data: { user }, error } = await database.auth.getUser(req.headers.get("authorization")!.slice(7));
-    if (error || !user || user.is_anonymous || !user.email_confirmed_at)
-      return json({ error: "sign_in" }, 401);
-    if (cloud.limitsEnabled) {
-      const reservation = await database.rpc("reserve_generation", { p_request: requestId, p_images: 0 });
+    const { data: { user } } = database
+      ? await database.auth.getUser(req.headers.get("authorization")!.slice(7)).catch(() => ({ data: { user: null } }))
+      : { data: { user: null } };
+    if (!user || user.is_anonymous || !user.email_confirmed_at) {
+      // Visitors without an account get one free design a day from the library designer, with no generated images.
+      const trialable = provider === "claude" && process.env.DAWAT_LEGACY_DESIGNER !== "true" && !input.illustration;
+      if (!trialable) return json({ error: "sign_in" }, 401);
+      if (!(await reserveTrial(req))) return json({ error: "trial_used" }, 429);
+      trial = true;
+    } else if (cloud.limitsEnabled) {
+      const reservation = await database!.rpc("reserve_generation", { p_request: requestId, p_images: 0 });
       if (reservation.error) return json({
         error: /quota|daily_budget/.test(reservation.error.message) ? "quota" : "release_setup",
       }, /quota|daily_budget/.test(reservation.error.message) ? 429 : 503);
@@ -106,6 +113,7 @@ export async function POST(req: Request) {
       // Library designer: Claude reads the brief and inspiration and builds an editable scene from Dawat's own pieces.
       const result = await designScene(input, signal);
       return json({
+        trial,
         scene: result.scene,
         facts: result.facts,
         musicTrack: result.musicTrack,
@@ -178,4 +186,21 @@ export async function POST(req: Request) {
     console.error("Design request failed", { provider, code, upstream, diagnostic, providerMessage });
     return json({ error: code, upstream, ...(process.env.NODE_ENV === "development" ? { diagnostic, detail: providerMessage } : {}) }, 503);
   }
+}
+
+// Counts a visitor by a salted hash of their connection, so the database never stores the address.
+async function reserveTrial(req: Request) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+  if (!url || !key) return false;
+  const address = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
+  const salt = process.env.DAWAT_TRIAL_SALT ?? process.env.ANTHROPIC_API_KEY ?? key;
+  const subject = createHash("sha256").update(salt + "|" + address + "|" + new Date().toISOString().slice(0, 10)).digest("hex");
+  const response = await fetch(new URL("/rest/v1/rpc/reserve_trial", url), {
+    method: "POST",
+    headers: { apikey: key, "Content-Type": "application/json" },
+    body: JSON.stringify({ p_subject: subject }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
+  }).catch(() => null);
+  return !!response?.ok && (await response.json().catch(() => false)) === true;
 }

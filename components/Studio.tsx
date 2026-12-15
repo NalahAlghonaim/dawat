@@ -311,6 +311,10 @@ export default function Home() {
       );
     } catch (e) {
       const key = e instanceof Error ? e.message : "";
+      if (key === "trial_used") {
+        setMessage(t("استخدمتوا تصميم اليوم المجاني. سجّلوا دخولكم وصمموا ١٠ دعوات باليوم، والقوالب متاحة دايم.", "You've used today's free design. Sign in for 10 designs a day. Templates are always free."));
+        return;
+      }
       if (key === "sign_in") {
         setMessage(t("سجّلوا دخولك عشان نصمم لك من وصفك. القوالب ورفع دعوتك متاحة بدون حساب.", "Sign in to design from a brief. Templates and uploading your own card work without an account."));
         return;
