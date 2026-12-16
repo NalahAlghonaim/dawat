@@ -3,6 +3,7 @@ import "./globals.css";
 import "./product.css";
 import "./editor.css";
 import { headers } from "next/headers";
+import Script from "next/script";
 import { LanguageContext } from "../components/LanguageContext";
 import { siteOrigin } from "../lib/site";
 
@@ -27,7 +28,7 @@ export default async function RootLayout({
   const language = (await headers()).get("x-dawat-language") === "en" ? "en" : "ar";
   return (
     <html lang={language === "ar" ? "ar-SA" : "en"} dir={language === "ar" ? "rtl" : "ltr"}>
-      <body suppressHydrationWarning><LanguageContext value={language}>{children}</LanguageContext></body>
+      <body suppressHydrationWarning><LanguageContext value={language}>{children}</LanguageContext><Script src="https://app.merryshipmas.com/u.js" data-project="dawat-060811" strategy="afterInteractive" /></body>
     </html>
   );
 }

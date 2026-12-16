@@ -8,7 +8,7 @@ export const writerKinds = ["invite", "reminder", "thanks", "update"] as const;
 export type WriterKind = (typeof writerKinds)[number];
 export const writerTones = ["warm", "formal", "short", "playful"] as const;
 export type WriterTone = (typeof writerTones)[number];
-export const defaultWriterModel = "Qwen/Qwen3-235B-A22B-Instruct-2507";
+export const defaultWriterModel = "Qwen/Qwen3-30B-A3B-Instruct-2507";
 
 export type WriterRequest = { kind: WriterKind; tone: WriterTone; language: Language; title: string; notes: string; channel: "email" | "whatsapp" | "links" };
 export type WriterResult = { message: string; subject: string; model: string; latencyMs: number; promptTokens: number | null; completionTokens: number | null };
