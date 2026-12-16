@@ -32,7 +32,9 @@ export async function POST(request: Request) {
     const result = await writeMessage({ kind, tone, language, title, notes, channel }, AbortSignal.any([request.signal, AbortSignal.timeout(26000)]));
     return json({ ...result, remaining: allowance.data });
   } catch (error) {
-    console.error("Writer request failed", error instanceof Error ? error.message : error);
-    return json({ error: "writer_failed" }, 502);
+    const reason = error instanceof Error ? error.message : "writer_failed";
+    const problems = error && typeof error === "object" && "problems" in error ? error.problems : undefined;
+    console.error("Writer request failed", reason, problems);
+    return json({ error: "writer_failed", reason: reason.slice(0, 60) }, 502);
   }
 }

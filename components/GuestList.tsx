@@ -500,13 +500,14 @@ function MessageWriter({ language, wording, title, channel, initialKind, onWritt
         body: JSON.stringify({ kind, tone, language: wording, title, notes, channel }),
       });
       const body = await response.json().catch(() => ({}));
-      if (!response.ok) throw Error(body.error || "writer_failed");
+      if (!response.ok) throw Error(body.error === "writer_failed" && body.reason ? "writer_failed:" + body.reason : body.error || "writer_failed");
       onWritten(body.message, body.subject);
       setProof({ model: body.model, latencyMs: body.latencyMs, promptTokens: body.promptTokens, completionTokens: body.completionTokens });
     } catch (e) {
       const code = e instanceof Error ? e.message : "";
       setError(code === "guest_limit_reached" ? guestLimitText(ar) : code === "assist_quota" ? t("خلصت كتابات اليوم. ترجع بكرة.", "You've used today's writing help. It's back tomorrow.")
-        : t("ما ضبطت الكتابة هالمرة. جرّبوا مرة ثانية أو اكتبوا بنفسكم.", "The writer didn't come through this time. Try again or write your own."));
+        : code === "assist_setup" ? t("الكاتب يحتاج تحديث قاعدة البيانات.", "The writer needs the latest database update.")
+        : t("ما ضبطت الكتابة هالمرة. جرّبوا مرة ثانية أو اكتبوا بنفسكم.", "The writer didn't come through this time. Try again or write your own.") + (code && code !== "writer_failed" ? " (" + code.replace("writer_failed:", "") + ")" : ""));
     } finally { setBusy(false); }
   }
   return <div className="message-writer">

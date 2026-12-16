@@ -48,36 +48,52 @@ export function writerAvailable() {
 export async function writeMessage(request: WriterRequest, signal?: AbortSignal): Promise<WriterResult> {
   const baseURL = (process.env.NEBIUS_BASE_URL || "https://api.tokenfactory.nebius.com/v1").replace(/\/+$/, "");
   if (!/^https:\/\/api\.tokenfactory(?:\.[a-z0-9-]+)?\.nebius\.com\/v1$/.test(baseURL)) throw Error("Invalid Nebius endpoint");
-  const model = process.env.NEBIUS_WRITER_MODEL || defaultWriterModel;
+  // Try the chosen model, then the designer's model, then a small model every account has.
+  const models = [...new Set([process.env.NEBIUS_WRITER_MODEL, defaultWriterModel, process.env.NEBIUS_MODEL_ID, "Qwen/Qwen3-30B-A3B-Instruct-2507"].filter((m): m is string => !!m))];
   const client = new OpenAI({ apiKey: process.env.NEBIUS_API_KEY, baseURL, timeout: 25000, maxRetries: 0 });
-  const start = performance.now();
-  const ask = (name: string) => client.chat.completions.create({
+  const prompt = JSON.stringify({
+    write: purpose[request.kind],
+    tone: tones[request.tone],
+    language: request.language === "ar" ? "Arabic (Saudi white dialect)" : "English",
+    sentBy: request.channel === "email" ? "email" : "WhatsApp or a text message",
+    eventTitle: request.title,
+    hostNotes: request.notes || "none",
+  });
+  const ask = (name: string, structured: boolean) => client.chat.completions.create({
     model: name,
     messages: [
-      { role: "system", content: instructions },
-      { role: "user", content: JSON.stringify({
-        write: purpose[request.kind],
-        tone: tones[request.tone],
-        language: request.language === "ar" ? "Arabic (Saudi white dialect)" : "English",
-        sentBy: request.channel === "email" ? "email" : "WhatsApp or a text message",
-        eventTitle: request.title,
-        hostNotes: request.notes || "none",
-      }) },
+      { role: "system", content: instructions + (structured ? "" : "\nReply with JSON only, like {\"message\": \"...\", \"subject\": \"...\"}.") },
+      { role: "user", content: prompt },
     ],
     temperature: 0.6,
-    max_tokens: 400,
-    response_format: { type: "json_schema", json_schema: { name: "message", strict: true, schema } },
+    max_tokens: 500,
+    ...(structured ? { response_format: { type: "json_schema" as const, json_schema: { name: "message", strict: true, schema } } } : {}),
   }, { signal });
-  // If the chosen model isn't offered on this account, fall back to the designer's model once.
-  const fallback = process.env.NEBIUS_MODEL_ID;
-  const result = await ask(model).catch(error => {
-    const status = error && typeof error === "object" && "status" in error ? error.status : 0;
-    if (fallback && fallback !== model && (status === 400 || status === 404)) return ask(fallback);
-    throw error;
-  });
+  const start = performance.now();
+  let result: Awaited<ReturnType<typeof ask>> | null = null;
+  let model = models[0];
+  const problems: string[] = [];
+  for (const name of models) {
+    for (const structured of [true, false]) {
+      try { result = await ask(name, structured); model = name; break; }
+      catch (error) {
+        const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
+        problems.push(name + (structured ? " json" : " text") + " " + (status || (error instanceof Error ? error.message : "error")));
+        if (status === 401 || status === 403 || status === 429 || signal?.aborted) throw Object.assign(Error("provider_" + status), { problems });
+        // A bad request may mean the model can't do structured output, so try plain text. Anything else moves to the next model.
+        if (status !== 400 && status !== 422) break;
+      }
+    }
+    if (result) break;
+  }
+  if (!result) throw Object.assign(Error("no_model"), { problems });
   const latencyMs = Math.max(1, Math.round(performance.now() - start));
   const raw = (result.choices?.[0]?.message?.content ?? "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
-  const parsed = JSON.parse(raw) as { message?: unknown; subject?: unknown };
+  // Read the JSON even if the model wrapped it in a code block, and accept plain text as the message.
+  const block = raw.replace(/^```(?:json)?\s*|\s*```$/g, "");
+  let parsed: { message?: unknown; subject?: unknown };
+  try { parsed = JSON.parse(block.slice(block.indexOf("{"), block.lastIndexOf("}") + 1)); }
+  catch { parsed = { message: block, subject: "" }; }
   let message = typeof parsed.message === "string" ? parsed.message : "";
   // Keep only the placeholders Dawat fills in, and make sure the link is there once.
   message = message.replace(/\{(?!(?:prefix|first_name|last_name|name|link)\})[^{}\n]{1,40}\}/g, "").replace(/\r/g, "").trim().slice(0, 1100);
