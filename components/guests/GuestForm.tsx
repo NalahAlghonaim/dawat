@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { countries, looksLikeEmail, normalisePhone, type GuestDraft } from "../../lib/guest-import";
 import type { Language } from "../../lib/invitation";
+import { withSignUp } from "../GuestBanner";
 
 // One person. Name is the only thing needed. Email and phone are optional, and the extra fields sit under Advanced.
 export function GuestForm({ language, initial, submitLabel, onSubmit, onCancel, children }: {
@@ -60,6 +61,6 @@ export function GuestForm({ language, initial, submitLabel, onSubmit, onCancel, 
       {onCancel && <button type="button" onClick={onCancel}>{t("إلغاء", "Cancel")}</button>}
       <button className="primary" disabled={busy}>{busy ? t("لحظة…", "Saving…") : submitLabel}</button>
     </div>
-    {error && <p className="field-error shake" role="alert">{error}</p>}
+    {error && <p className="field-error shake" role="alert">{withSignUp(error)}</p>}
   </form>;
 }

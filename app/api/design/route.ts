@@ -97,7 +97,7 @@ export async function POST(req: Request) {
       // Visitors without an account get one free design a day from the library designer, with no generated images.
       const trialable = provider === "claude" && process.env.DAWAT_LEGACY_DESIGNER !== "true" && !input.illustration;
       if (!trialable) return json({ error: "sign_in" }, 401);
-      if (!(await reserveTrial(req))) return json({ error: "trial_used" }, 429);
+      if (!(await reserveTrial(req, user?.is_anonymous ? user.id : null))) return json({ error: "trial_used" }, 429);
       trial = true;
     } else if (cloud.limitsEnabled) {
       const reservation = await database!.rpc("reserve_generation", { p_request: requestId, p_images: 0 });
@@ -189,12 +189,13 @@ export async function POST(req: Request) {
 }
 
 // Counts a visitor by a salted hash of their connection, so the database never stores the address.
-async function reserveTrial(req: Request) {
+// A guest session is counted by its own id, so testers sharing one network (like a hackathon venue) each get a try.
+async function reserveTrial(req: Request, guestId: string | null) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return false;
   const address = req.headers.get("x-real-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "unknown";
   const salt = process.env.DAWAT_TRIAL_SALT ?? process.env.ANTHROPIC_API_KEY ?? key;
-  const subject = createHash("sha256").update(salt + "|" + address + "|" + new Date().toISOString().slice(0, 10)).digest("hex");
+  const subject = createHash("sha256").update(salt + "|" + (guestId ?? address) + "|" + new Date().toISOString().slice(0, 10)).digest("hex");
   const response = await fetch(new URL("/rest/v1/rpc/reserve_trial", url), {
     method: "POST",
     headers: { apikey: key, "Content-Type": "application/json" },

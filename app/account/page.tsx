@@ -13,6 +13,9 @@ import { HostRsvpSettings } from "../../components/HostRsvpSettings";
 import { AccountData } from "../../components/AccountData";
 import { exportGuestCsv } from "../../lib/guest-csv";
 import { Icon } from "../../components/Icon";
+import { GuestBanner } from "../../components/GuestBanner";
+import { withSignUp } from "../../components/GuestBanner";
+import { currentHost, guestLimitText, isGuestLimit } from "../../lib/guest-session";
 import type { Language } from "../../lib/invitation";
 import "./host.css";
 
@@ -28,7 +31,7 @@ export default function Account() {
     const timer = setTimeout(() => { setPage(0); setQueryText(search.trim()); }, 300);
     return () => clearTimeout(timer);
   }, [search]);
-  const [host, setHost] = useState<{ id: string; email: string } | null>(null);
+  const [host, setHost] = useState<{ id: string; email: string; guest: boolean } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [events, setEvents] = useState<Event[]>([]);
   const [total, setTotal] = useState(0);
@@ -50,12 +53,12 @@ export default function Account() {
       const client = supabase();
       if (!client) { if (alive) setLoaded(true); return; }
       setLoadError(false); setLoaded(false);
-      const { data: { user } } = await client.auth.getUser();
+      const user = await currentHost(sessionStorage.getItem("dawat-signed-out") !== "1");
       if (!alive) return;
-      if (!user || user.is_anonymous) {
+      if (!user) {
         setHost(null); setEvents([]); setTotal(0); setLoaded(true); return;
       }
-      setHost({ id: user.id, email: user.email ?? "" });
+      setHost(user);
       let query = client.from("invitations").select("id,title,language,published", { count: "exact" }).eq("host_id", user.id);
       if (filter !== "all") query = query.eq("published", filter === "live");
       if (queryText) query = query.ilike("title", "%" + queryText.replace(/[\\%_]/g, "\\$&") + "%");
@@ -78,7 +81,9 @@ export default function Account() {
       console.error(error);
       const code = error && typeof error === "object" && "code" in error ? String(error.code ?? "") : "";
       const text = error && typeof error === "object" && "message" in error ? String(error.message ?? "") : "";
-      if (code === "PGRST301" || code === "42501" || /jwt|expired|not authenticated/i.test(text)) {
+      if (isGuestLimit(error)) {
+        setMessage(guestLimitText(language === "ar"));
+      } else if (code === "PGRST301" || code === "42501" || /jwt|expired|not authenticated/i.test(text)) {
         setMessage(t("انتهت جلستكم. سجّلوا دخولكم من جديد وجرّبوا مرة ثانية.", "Your session has ended. Sign in again and try once more."));
       } else if (error instanceof Error && error.message === "draft-size") {
         setMessage(t("المسودة كبيرة على الحساب. خففوا الصور أو اختاروا مقطع من المكتبة. نسختك على الجهاز محفوظة.", "This draft exceeds the account size limit. Remove a reference or choose library audio. Your device copy is still available."));
@@ -167,15 +172,18 @@ export default function Account() {
       <button className="primary" disabled={busy} onClick={() => action(async () => { await saveCurrent(); })}>{t("حفظ المسودة", "Save draft")}</button>
       <details className="host-menu"><summary>{t("خيارات", "Options")}</summary><div>
         <button disabled={busy} onClick={() => action(async () => { await saveCurrent(true); })}>{t("حفظ كدعوة جديدة", "Save as new invitation")}</button>
-        <button disabled={busy} onClick={() => action(async () => {
+        {host.guest ? <a href={"/sign-in?lang=" + language + "&signup=1"}>{t("سوّوا حساب واحفظوا شغلكم", "Create an account to keep your work")}</a>
+        : <button disabled={busy} onClick={() => action(async () => {
           const { error } = await supabase()!.auth.signOut();
           if (error) throw error;
+          sessionStorage.setItem("dawat-signed-out", "1");
           setHost(null); setEvents([]); setTotal(0); setOpen(""); setPage(0); refresh();
-        })}>{t("خروج", "Sign out")}</button>
+        })}>{t("خروج", "Sign out")}</button>}
         <small dir="ltr">{host.email}</small>
       </div></details>
     </section>}
-    <p className="host-notice" role="status" aria-live="polite">{message || (busy ? t("لحظة…", "Working…") : "")}</p>
+    {host?.guest && <GuestBanner language={language} />}
+    <p className="host-notice" role="status" aria-live="polite">{message ? withSignUp(message) : busy ? t("لحظة…", "Working…") : ""}</p>
     {host && <div className="host-browser">
       <label className="host-search"><span className="sr-only">{t("بحث في الدعوات", "Search invitations")}</span><input type="search" value={search} maxLength={100} placeholder={t("ابحثوا عن دعوة…", "Find an invitation…")} onChange={event => setSearch(event.target.value)} /></label>
       <div className="host-filters" role="group" aria-label={t("حالة الدعوة", "Invitation status")}>
@@ -189,7 +197,8 @@ export default function Account() {
       : !host ? <section className="account-card host-empty">
         <h2>{t("كل دعواتك في مكان واحد", "A home for your invitations")}</h2>
         <p>{t("احفظوا تصاميمك وشاركوا الروابط وتابعوا ردود ضيوفك.", "Save designs, share guest links, and keep track of replies.")}</p>
-        <a className="primary" href={"/sign-in?lang=" + language + (sendRequested ? "&next=" + encodeURIComponent("/account?send=1&lang=" + language) : "")}>{t("دخول أو إنشاء حساب", "Sign in or create an account")}</a>
+        <button className="primary" onClick={() => { sessionStorage.removeItem("dawat-signed-out"); refresh(); }}>{t("جرّبوا كضيف بدون حساب", "Try it as a guest, no account needed")}</button>
+        <a href={"/sign-in?lang=" + language + (sendRequested ? "&next=" + encodeURIComponent("/account?send=1&lang=" + language) : "")}>{t("دخول أو إنشاء حساب", "Sign in or create an account")}</a>
         {!supabase() && <p>{t("الحسابات مو جاهزة الحين.", "Accounts are awaiting connection.")}</p>}
       </section> : <>
       <p className="host-result-count" role="status">{total.toLocaleString(language === "ar" ? "ar-SA" : "en")} {t("دعوة", total === 1 ? "invitation" : "invitations")}</p>
@@ -246,6 +255,6 @@ export default function Account() {
         <button disabled={(page + 1) * pageSize >= total || busy} onClick={() => setPage(page + 1)}>{t("التالي", "Next")}</button>
       </nav>}
     </>}
-    {host && <AccountData email={host.email} language={language} />}
+    {host && !host.guest && <AccountData email={host.email} language={language} />}
   </AccountShell>;
 }

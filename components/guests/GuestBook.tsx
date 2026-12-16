@@ -6,6 +6,9 @@ import type { Language } from "../../lib/invitation";
 import { Icon } from "../Icon";
 import { GuestForm } from "./GuestForm";
 import { CsvImport } from "./CsvImport";
+import { GuestBanner } from "../GuestBanner";
+import { withSignUp } from "../GuestBanner";
+import { currentHost, guestLimitText, isGuestLimit } from "../../lib/guest-session";
 
 export type GuestListRow = { id: string; name: string; created_at: string };
 export type ListGuest = GuestDraft & { id: string; list_id: string; created_at: string };
@@ -63,13 +66,15 @@ export function GuestBook({ language }: { language: Language }) {
   const [page, setPage] = useState(0);
   const [note, setNote] = useState("");
   const [target, setTarget] = useState("");
+  const [guest, setGuest] = useState(false);
   useEffect(() => {
     let alive = true;
     (async () => {
       const client = supabase();
       if (!client) throw Error("connection");
-      const { data: { user } } = await client.auth.getUser();
-      if (!user || user.is_anonymous) { if (alive) setState("signed-out"); return; }
+      const user = await currentHost(sessionStorage.getItem("dawat-signed-out") !== "1");
+      if (!user) { if (alive) setState("signed-out"); return; }
+      if (alive) setGuest(user.guest);
       const book = await readGuestBook();
       if (!alive) return;
       setLists(book.lists); setEveryone(book.everyone); setState("ready");
@@ -102,7 +107,8 @@ export function GuestBook({ language }: { language: Language }) {
 
   function failure(error: unknown) {
     const text = error && typeof error === "object" && "message" in error ? String(error.message) : "";
-    return /list_limit/.test(text) ? t("الحد ١٠٠ قائمة لكل حساب.", "Each account can have up to 100 lists.")
+    return isGuestLimit(error) ? guestLimitText(ar)
+      : /list_limit/.test(text) ? t("الحد ١٠٠ قائمة لكل حساب.", "Each account can have up to 100 lists.")
       : /guest_limit/.test(text) ? t("الحد ١٠٬٠٠٠ ضيف لكل حساب.", "Each account can keep up to 10,000 guests.")
       : t("ما انحفظ. جرّبوا مرة ثانية.", "Could not save. Try again.");
   }
@@ -173,7 +179,8 @@ export function GuestBook({ language }: { language: Language }) {
   if (state === "signed-out") return <section className="account-card host-empty">
     <h2>{t("قوائم ضيوفكم في مكان واحد", "All your guest lists in one place")}</h2>
     <p>{t("سجّلوا دخولكم عشان تحفظون قوائم العائلة والأصدقاء والعمل وترسلون لها أي دعوة.", "Sign in to keep lists for family, friends or work, and send any invitation to them.")}</p>
-    <a className="primary" href={"/sign-in?lang=" + language + "&next=" + encodeURIComponent("/guests?lang=" + language)}>{t("دخول أو إنشاء حساب", "Sign in or create an account")}</a>
+    <button className="primary" onClick={() => { sessionStorage.removeItem("dawat-signed-out"); reload(); }}>{t("جرّبوا كضيف بدون حساب", "Try it as a guest, no account needed")}</button>
+    <a href={"/sign-in?lang=" + language + "&next=" + encodeURIComponent("/guests?lang=" + language)}>{t("دخول أو إنشاء حساب", "Sign in or create an account")}</a>
   </section>;
   if (state === "missing") return <p className="guest-warning" role="alert">{t("قوائم الضيوف تحتاج تحديث قاعدة البيانات. شغّلوا ملف الترحيل الجديد في Supabase.", "Guest lists need the new database update. Run the latest migration in Supabase.")}</p>;
   if (state === "failed") return <p role="alert">{t("ما قدرنا نجيب القوائم. جرّبوا مرة ثانية.", "Lists could not load. Please try again.")} <button onClick={reload}>{t("إعادة المحاولة", "Try again")}</button></p>;
@@ -183,7 +190,7 @@ export function GuestBook({ language }: { language: Language }) {
   const allChecked = visible.length > 0 && visible.every(g => selected.has(g.id));
   const listPicker = (value: string, change: (id: string) => void, label: string) => <label className="ctl"><span>{label}</span>
     <select value={value} onChange={e => change(e.target.value)}>{lists.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}</select></label>;
-  return <div className="guest-book">
+  return <>{guest && <GuestBanner language={language} />}<div className="guest-book">
     <aside className="book-lists" aria-label={t("القوائم", "Lists")}>
       <button className={current === "all" ? "is-current" : ""} aria-current={current === "all" || undefined} onClick={() => setCurrent("all")}>
         <Icon name="users" size={16} /><span>{t("كل الضيوف", "Everyone")}</span><small>{number(everyone.length, ar)}</small></button>
@@ -216,7 +223,7 @@ export function GuestBook({ language }: { language: Language }) {
           <button aria-expanded={mode === "import"} onClick={() => setMode(mode === "import" ? "" : "import")}><Icon name="upload" size={16} />{t("استيراد CSV", "Import CSV")}</button>
           <a className="button" href={"/account?lang=" + language}><Icon name="send" size={16} />{t("أرسلوا دعوة لهذي القوائم", "Send an invitation")}</a>
         </div>
-        {note && <p className="host-notice" role="status">{note}</p>}
+        {note && <p className="host-notice" role="status">{withSignUp(note)}</p>}
         {mode === "add" && <GuestForm language={language} submitLabel={t("إضافة", "Add")} onCancel={() => setMode("")} onSubmit={guest => addGuests([guest], destination)}>
           {!list && listPicker(target, setTarget, t("إلى قائمة", "Add to list"))}
         </GuestForm>}
@@ -264,7 +271,7 @@ export function GuestBook({ language }: { language: Language }) {
         </div>}
       </>}
     </section>
-  </div>;
+  </div></>;
 }
 
 function Stat({ value, label, ar }: { value: number; label: string; ar: boolean }) {
@@ -302,6 +309,6 @@ function NameForm({ language, label, submit, initial = "", suggestions = [], onS
     <label className="ctl"><span>{label}</span><input autoFocus maxLength={80} dir="auto" value={value} onChange={e => setValue(e.target.value)} /></label>
     {suggestions.length > 0 && <div className="chip-row">{suggestions.map(s => <button key={s} type="button" onClick={() => void run(s)}>+ {s}</button>)}</div>}
     <div className="account-actions"><button type="button" onClick={onCancel}>{language === "ar" ? "إلغاء" : "Cancel"}</button><button className="primary" disabled={busy}>{submit}</button></div>
-    {error && <p className="field-error" role="alert">{error}</p>}
+    {error && <p className="field-error" role="alert">{withSignUp(error)}</p>}
   </form>;
 }

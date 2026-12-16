@@ -3,6 +3,7 @@ import { useMemo, useState, type ChangeEvent } from "react";
 import { buildGuests, canImport, countries, guessRoles, hasHeader, parseTable, roleLabels, roles, type GuestDraft, type GuestKey, type Role } from "../../lib/guest-import";
 import type { Language } from "../../lib/invitation";
 import { Icon } from "../Icon";
+import { withSignUp } from "../GuestBanner";
 
 const number = (n: number, ar: boolean) => n.toLocaleString(ar ? "ar-SA" : "en-GB");
 const people = (n: number, ar: boolean) => ar ? (n >= 2 && n <= 10 ? "ضيوف" : "ضيف") : n === 1 ? "guest" : "guests";
@@ -87,6 +88,6 @@ export function CsvImport({ language, existing, onSave, onCancel }: {
         <button key={shake} className={"primary" + (shake ? " shake" : "")} disabled={busy} onClick={() => void save()}>{busy ? t("نضيفهم…", "Adding…") : t("أضيفوا الضيوف", "Add these guests")}</button>
       </div>
     </>}
-    {error && <p key={"e" + shake} className="field-error shake" role="alert">{error}</p>}
+    {error && <p key={"e" + shake} className="field-error shake" role="alert">{withSignUp(error)}</p>}
   </div>;
 }

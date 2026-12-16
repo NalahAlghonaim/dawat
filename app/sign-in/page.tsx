@@ -23,6 +23,7 @@ export default function SignIn() {
     const destination = signInDestination(location.search, lang);
     const recovery = params.get("recovery") === "1";
     setRecovering(recovery);
+    if (params.get("signup") === "1") setSignup(true);
     if (destination.startsWith("/rsvp/")) setGuestReturn(destination);
     client.auth.getUser().then(({ data: { user } }) => {
       if (alive && user && !user.is_anonymous && !recovery) location.replace(destination);
@@ -56,6 +57,16 @@ export default function SignIn() {
         const { error } = await client.auth.resetPasswordForEmail(credentials.email, { redirectTo: callback.href });
         if (error) throw error;
         setMessage(t("إذا الإيميل مسجّل عندنا، بيوصلك رابط تغيّرون فيه كلمة المرور.", "If this email has an account, you’ll receive a password reset link."));
+        return;
+      }
+      // A guest who makes an account keeps their invitations and guests: the guest session becomes the account.
+      const current = signup ? (await client.auth.getUser()).data.user : null;
+      if (current?.is_anonymous) {
+        callback.searchParams.set("recovery", "1");
+        const { error } = await client.auth.updateUser({ email: credentials.email }, { emailRedirectTo: callback.href });
+        if (error) throw error;
+        sessionStorage.setItem("dawat-upgrade-password", "1");
+        setMessage(t("راجعوا بريدكم واضغطوا رابط التأكيد. بعدها تختارون كلمة المرور، وكل شغلكم كضيف يبقى في حسابكم.", "Check your email and open the confirmation link. Then you'll choose your password, and everything you made as a guest stays in your account."));
         return;
       }
       const result = signup

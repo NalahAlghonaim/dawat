@@ -9,6 +9,8 @@ import type { Language } from "../lib/invitation";
 import { readGuestBook, type GuestListRow, type ListGuest } from "./guests/GuestBook";
 import { GuestForm } from "./guests/GuestForm";
 import { Icon } from "./Icon";
+import { withSignUp } from "./GuestBanner";
+import { guestLimitText, isGuestLimit } from "../lib/guest-session";
 
 export type Guest = InvitedGuest & {
   token: string; sent_via: string | null; send_error: string | null; contact_id: string | null;
@@ -116,7 +118,7 @@ export function GuestList({ event, language, onPublish }: { event: Event; langua
   }
   async function addOne(draft: GuestDraft) {
     const { error } = await supabase()!.from("guests").insert({ ...draft, invitation_id: event.id });
-    if (error) return /guest_limit/.test(error.message) ? t("الحد ٢٠٠٠ ضيف لكل دعوة.", "Each invitation can have up to 2,000 guests.") : t("ما انضاف. جرّبوا مرة ثانية.", "Could not add this guest. Try again.");
+    if (error) return isGuestLimit(error) ? guestLimitText(ar) : /guest_limit/.test(error.message) ? t("الحد ٢٠٠٠ ضيف لكل دعوة.", "Each invitation can have up to 2,000 guests.") : t("ما انضاف. جرّبوا مرة ثانية.", "Could not add this guest. Try again.");
     setMode(""); setNote(t("انضاف " + draft.full_name + ".", draft.full_name + " added.")); reload();
   }
   const filters = [
@@ -138,7 +140,7 @@ export function GuestList({ event, language, onPublish }: { event: Event; langua
       <button aria-expanded={mode === "add"} onClick={() => setMode(mode === "add" ? "" : "add")}><Icon name="plus" size={16} />{t("إضافة ضيف", "Add a guest")}</button>
       <a className="button" href={"/guests?lang=" + language}><Icon name="users" size={16} />{t("قوائم الضيوف", "Guest lists")}</a>
     </div>
-    {note && <p className="host-notice" role="status">{note}</p>}
+    {note && <p className="host-notice" role="status">{withSignUp(note)}</p>}
     {mode === "add" && <GuestForm language={language} submitLabel={t("إضافة للدعوة", "Add to invitation")} onCancel={() => setMode("")} onSubmit={addOne} />}
     {mode === "send" && (event.published
       ? <SendPanel event={event} language={language} guests={guests} available={available} onChanged={reload} />
@@ -194,6 +196,8 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
   const [book, setBook] = useState<{ lists: GuestListRow[]; everyone: ListGuest[] } | null>(null);
   const [bookState, setBookState] = useState<"loading" | "ready" | "missing" | "failed">("loading");
   const [picked, setPicked] = useState<Set<string>>(() => new Set(guests.length ? ["invited"] : []));
+  const waiting = useMemo(() => guests.filter(g => g.sent_at && !g.replied_at), [guests]);
+  const coming = useMemo(() => guests.filter(g => g.attending), [guests]);
   const [channel, setChannel] = useState<Channel>(available.email ? "email" : "whatsapp");
   const [resend, setResend] = useState(false);
   const [wording, setWording] = useState<Language>(language);
@@ -207,6 +211,8 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
   const [queue, setQueue] = useState<Guest[] | null>(null);
   const [links, setLinks] = useState<Guest[] | null>(null);
   const [working, setWorking] = useState(false);
+  const [guest, setGuest] = useState(false);
+  useEffect(() => { supabase()?.auth.getUser().then(({ data }) => setGuest(!!data.user?.is_anonymous)).catch(() => {}); }, []);
   const box = useRef<HTMLTextAreaElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -217,11 +223,15 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
   const sources = useMemo<Source[]>(() => {
     const chosen: Source[] = [];
     if (picked.has("invited") && guests.length) chosen.push({ id: "invited", name: t("ضيوف هذي الدعوة", "This invitation's guests"), people: guests });
+    if (picked.has("waiting")) chosen.push({ id: "waiting", name: t("اللي ما ردّوا", "Not replied yet"), people: waiting });
+    if (picked.has("coming")) chosen.push({ id: "coming", name: t("اللي بيحضرون", "Coming"), people: coming });
     for (const list of book?.lists ?? []) if (picked.has(list.id)) chosen.push({ id: list.id, name: list.name, people: (book?.everyone ?? []).filter(g => g.list_id === list.id) });
     return chosen;
   }, [picked, guests, book]); // eslint-disable-line react-hooks/exhaustive-deps
   const automatic = channel === "links" || available[channel];
-  const preview = useMemo(() => planSend(sources, guests, channel, { automaticWhatsApp: available.whatsapp, resend }), [sources, guests, channel, available.whatsapp, resend]);
+  // Reminders and thank-you notes go to people who already got the invitation, so they are never skipped as already sent.
+  const followUp = picked.has("waiting") || picked.has("coming");
+  const preview = useMemo(() => planSend(sources, guests, channel, { automaticWhatsApp: available.whatsapp, resend: resend || followUp }), [sources, guests, channel, available.whatsapp, resend, followUp]);
   const origin = shareOrigin();
   const sample = preview.recipients[0]?.person ?? preview.people[0]?.person;
   const personal = (person: { prefix: string | null; first_name: string | null; last_name: string | null; full_name: string }, token: string) => {
@@ -279,7 +289,7 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
     try { recipients = await prepare(plan); }
     catch (e) {
       const text = e && typeof e === "object" && "message" in e ? String(e.message) : "";
-      setError(/guest_limit/.test(text) ? t("الحد ٢٠٠٠ ضيف لكل دعوة.", "Each invitation can have up to 2,000 guests.") : t("ما قدرنا نجهز القائمة. جرّبوا مرة ثانية.", "Could not prepare the list. Try again."));
+      setError(isGuestLimit(e) ? guestLimitText(ar) : /guest_limit/.test(text) ? t("الحد ٢٠٠٠ ضيف لكل دعوة.", "Each invitation can have up to 2,000 guests.") : t("ما قدرنا نجهز القائمة. جرّبوا مرة ثانية.", "Could not prepare the list. Try again."));
       setWorking(false); return;
     }
     dialog.current?.close();
@@ -303,15 +313,17 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
         headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
         body: JSON.stringify({ invitation: event.id, channel, guests: ids.slice(i, i + 25), message, subject, language: wording }),
       });
-      const body = await response.json().catch(() => ({})) as { results?: { ok: boolean }[]; error?: string; skipped?: number };
+      const body = await response.json().catch(() => ({})) as { results?: { ok: boolean }[]; error?: string; skipped?: number; guest?: boolean };
       if (!response.ok) {
-        setError(body.error === "send_quota" ? t("وصلتوا حد الإرسال اليومي. كمّلوا بكرة.", "You've reached today's sending limit. Continue tomorrow.")
+        setError(body.error === "guest_limit_reached" ? guestLimitText(ar)
+          : body.error === "send_quota" ? t("وصلتوا حد الإرسال اليومي. كمّلوا بكرة.", "You've reached today's sending limit. Continue tomorrow.")
           : body.error === "confirm_email" ? t("أكّدوا إيميلكم أول.", "Confirm your email address first.")
           : t("وقف الإرسال. جرّبوا مرة ثانية.", "Sending stopped. Please try again."));
         break;
       }
       for (const result of body.results ?? []) if (result.ok) done++; else failed++;
       setProgress({ done, failed, total: ids.length });
+      if (body.skipped && body.guest) { setError(guestLimitText(ar)); break; }
       if (body.skipped) { setError(t("وصلتوا حد الإرسال اليومي. الباقي بكرة.", "You've reached today's sending limit. The rest can go tomorrow.")); break; }
     }
     setFinished(true);
@@ -339,6 +351,10 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
     <fieldset className="send-sources"><legend>{t("لمين ترسلون؟", "Who is it for?")}</legend>
       {guests.length > 0 && <label className={picked.has("invited") ? "chosen" : ""}><input type="checkbox" checked={picked.has("invited")} onChange={() => toggle("invited")} />
         <b>{t("ضيوف هذي الدعوة", "This invitation's guests")}</b><small>{number(guests.length, ar)} {guestWord(guests.length, ar)}</small></label>}
+      {waiting.length > 0 && <label className={picked.has("waiting") ? "chosen" : ""}><input type="checkbox" checked={picked.has("waiting")} onChange={() => toggle("waiting")} />
+        <b>{t("تذكير اللي ما ردّوا", "Remind people who haven't replied")}</b><small>{number(waiting.length, ar)} {guestWord(waiting.length, ar)}</small></label>}
+      {coming.length > 0 && <label className={picked.has("coming") ? "chosen" : ""}><input type="checkbox" checked={picked.has("coming")} onChange={() => toggle("coming")} />
+        <b>{t("اللي أكدوا حضورهم", "People who are coming")}</b><small>{number(coming.length, ar)} {guestWord(coming.length, ar)}</small></label>}
       {lists.map(list => <label key={list.id} className={picked.has(list.id) ? "chosen" : ""}><input type="checkbox" checked={picked.has(list.id)} onChange={() => toggle(list.id)} />
         <b dir="auto">{list.name}</b><small>{number(listCount(list.id), ar)} {guestWord(listCount(list.id), ar)}</small></label>)}
       {bookState === "loading" && <p className="panel-hint">{t("نجيب قوائمكم…", "Loading your lists…")}</p>}
@@ -364,6 +380,9 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
           <button type="button" aria-pressed={wording === "en"} onClick={() => switchWording("en")} lang="en">English</button>
         </div>
       </div>
+      <MessageWriter language={language} wording={wording} title={event.title} channel={channel}
+        initialKind={picked.has("waiting") ? "reminder" : picked.has("coming") ? "thanks" : "invite"}
+        onWritten={(text, title) => { setMessage(text); if (title) setSubject(title); }} />
       {channel === "email" && <label className="ctl"><span>{t("عنوان الإيميل", "Email subject")}</span><input value={subject} maxLength={140} dir={wording === "ar" ? "rtl" : "ltr"} onChange={e => setSubject(e.target.value)} /></label>}
       <label className="ctl"><span className="sr-only">{t("نص الرسالة", "Message text")}</span><textarea ref={box} rows={5} dir={wording === "ar" ? "rtl" : "ltr"} value={message} maxLength={1200} onChange={e => setMessage(e.target.value)} /></label>
       <div className="chip-row" role="group" aria-label={t("حقول تتعبى لكل ضيف", "Fields filled in for each guest")}>
@@ -407,10 +426,10 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
       </li>)}</ul>
       <p className="panel-hint">{t("زر النسخ ينسخ الرسالة مع الرابط الشخصي.", "Copy puts the message and the personal link on your clipboard.")}</p>
     </div>}
-    {error && <p className="field-error shake" role="alert">{error}</p>}
+    {error && <p className="field-error shake" role="alert">{withSignUp(error)}</p>}
     <dialog ref={dialog} className="share-dialog send-summary" aria-labelledby={"summary-" + event.id} onClick={e => { if (e.target === dialog.current && !working) dialog.current.close(); }}>
-      {plan && <Summary plan={plan} channel={channel} automatic={automatic} sources={sources} ar={ar} id={"summary-" + event.id} label={sendLabel} />}
-      {error && <p className="field-error" role="alert">{error}</p>}
+      {plan && <Summary plan={plan} channel={channel} automatic={automatic} sources={sources} ar={ar} id={"summary-" + event.id} label={sendLabel} guest={guest} />}
+      {error && <p className="field-error" role="alert">{withSignUp(error)}</p>}
       <div className="account-actions">
         <button type="button" disabled={working} onClick={() => dialog.current?.close()}>{t("رجوع", "Go back")}</button>
         <button type="button" className="primary" disabled={working || !plan?.people.length} onClick={() => void confirm()}>
@@ -424,7 +443,7 @@ function SendPanel({ event, language, guests, available, onChanged }: { event: E
 }
 
 // What will happen, in plain words, before anything is sent.
-function Summary({ plan, channel, automatic, sources, ar, id, label }: { plan: Plan; channel: Channel; automatic: boolean; sources: Source[]; ar: boolean; id: string; label: string }) {
+function Summary({ plan, channel, automatic, sources, ar, id, label, guest }: { plan: Plan; channel: Channel; automatic: boolean; sources: Source[]; ar: boolean; id: string; label: string; guest: boolean }) {
   const t = (a: string, e: string) => ar ? a : e;
   const names = (entries: Entry[]) => andList(entries.map(e => fullLabel(e.person)), ar);
   const from = andList(sources.map(s => s.name), ar, 3);
@@ -440,6 +459,8 @@ function Summary({ plan, channel, automatic, sources, ar, id, label }: { plan: P
   const skipped = plan.alreadySent.filter(e => !plan.recipients.includes(e));
   if (skipped.length) items.push(["is-info", t(number(skipped.length, ar) + " وصلتهم من قبل وما راح نرسل لهم مرة ثانية.", skipped.length + " already got it and won't be sent it again.")]);
   if (plan.toAdd.length) items.push(["is-info", t(number(plan.toAdd.length, ar) + " " + guestWord(plan.toAdd.length, ar) + " جدد بينضافون لهذي الدعوة برابط خاص لكل واحد.", plan.toAdd.length + " new " + guestWord(plan.toAdd.length, false) + " will be added to this invitation, each with a personal link.")]);
+  if (guest && channel !== "links" && automatic && plan.recipients.length > 5) items.push(["is-warn", t("كضيف تقدرون ترسلون ٥ باليوم بس. أول ٥ يوصلهم، وللباقي سوّوا حساب مجاني أو انسخوا روابطهم.", "As a guest you can send 5 a day. The first 5 get it. For the rest, create a free account or copy their links.")]);
+  if (guest && plan.toAdd.length + plan.people.filter(e => e.guest).length > 5) items.push(["is-warn", t("كضيف تقدرون تضيفون ٥ ضيوف لكل دعوة. سوّوا حساب مجاني عشان تضيفون الكل.", "As a guest you can have 5 guests on an invitation. Create a free account to add everyone.")]);
   if (channel === "email" && automatic && plan.recipients.length > 300) items.push(["is-warn", t("الحد ٣٠٠ إيميل باليوم. الباقي ترسلونه بكرة.", "The limit is 300 emails a day. The rest can go tomorrow.")]);
   return <>
     <h2 id={id}>{t("قبل الإرسال", "Before you send")}</h2>
@@ -448,4 +469,70 @@ function Summary({ plan, channel, automatic, sources, ar, id, label }: { plan: P
     {items.length > 0 ? <ul className="summary-list">{items.map(([tone, text], i) => <li key={i} className={tone}>{text}</li>)}</ul>
       : <p className="panel-hint">{t("كل شي جاهز. ما فيه مكرر ولا أحد ناقصه شي.", "Everything is ready. No repeats and nobody is missing anything.")}</p>}
   </>;
+}
+
+type Written = { model: string; latencyMs: number; promptTokens: number | null; completionTokens: number | null };
+
+// Nebius Token Factory writes the message: an invitation, a reminder, a thank-you note or a change notice.
+// It only sees the event title and the host's notes, never the guests.
+function MessageWriter({ language, wording, title, channel, initialKind, onWritten }: {
+  language: Language; wording: Language; title: string; channel: Channel; initialKind: "invite" | "reminder" | "thanks";
+  onWritten: (message: string, subject: string) => void;
+}) {
+  const ar = language === "ar", t = (a: string, e: string) => ar ? a : e;
+  const [available, setAvailable] = useState(false);
+  const [kind, setKind] = useState<string>(initialKind);
+  const [tone, setTone] = useState("warm");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [proof, setProof] = useState<Written | null>(null);
+  useEffect(() => { fetch("/api/assist").then(r => r.json()).then(b => setAvailable(!!b.available)).catch(() => {}); }, []);
+  useEffect(() => { setKind(initialKind); }, [initialKind]);
+  if (!available) return null;
+  async function write() {
+    setBusy(true); setError("");
+    try {
+      const session = (await supabase()!.auth.getSession()).data.session;
+      if (!session) throw Error("sign_in_required");
+      const response = await fetch("/api/assist", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token },
+        body: JSON.stringify({ kind, tone, language: wording, title, notes, channel }),
+      });
+      const body = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(body.error || "writer_failed");
+      onWritten(body.message, body.subject);
+      setProof({ model: body.model, latencyMs: body.latencyMs, promptTokens: body.promptTokens, completionTokens: body.completionTokens });
+    } catch (e) {
+      const code = e instanceof Error ? e.message : "";
+      setError(code === "guest_limit_reached" ? guestLimitText(ar) : code === "assist_quota" ? t("خلصت كتابات اليوم. ترجع بكرة.", "You've used today's writing help. It's back tomorrow.")
+        : t("ما ضبطت الكتابة هالمرة. جرّبوا مرة ثانية أو اكتبوا بنفسكم.", "The writer didn't come through this time. Try again or write your own."));
+    } finally { setBusy(false); }
+  }
+  return <div className="message-writer">
+    <div className="writer-row">
+      <label className="ctl"><span>{t("وش تبون تكتبون؟", "What to write")}</span>
+        <select value={kind} onChange={e => setKind(e.target.value)}>
+          <option value="invite">{t("دعوة", "Invitation")}</option>
+          <option value="reminder">{t("تذكير بالرد", "Reply reminder")}</option>
+          <option value="thanks">{t("شكر بعد المناسبة", "Thank you after the event")}</option>
+          <option value="update">{t("تنبيه بتغيير", "Change notice")}</option>
+        </select></label>
+      <label className="ctl"><span>{t("الأسلوب", "Tone")}</span>
+        <select value={tone} onChange={e => setTone(e.target.value)}>
+          <option value="warm">{t("دافي", "Warm")}</option>
+          <option value="formal">{t("رسمي", "Formal")}</option>
+          <option value="short">{t("مختصر", "Short")}</option>
+          <option value="playful">{t("خفيف", "Playful")}</option>
+        </select></label>
+    </div>
+    <label className="ctl"><span>{t("شي تبون نذكره؟ اختياري", "Anything to mention? Optional")}</span>
+      <input value={notes} maxLength={500} dir="auto" placeholder={t("مثل: اللبس رسمي، والمواقف خلف القاعة", "Like: formal dress, parking behind the hall")} onChange={e => setNotes(e.target.value)} /></label>
+    <div className="writer-go">
+      <button type="button" disabled={busy} onClick={() => void write()}><Icon name="pen" size={15} />{busy ? t("نكتب…", "Writing…") : t("اكتبوها لي", "Write it for me")}</button>
+      {proof && <p className="writer-proof" dir="ltr"><b>Nebius Token Factory</b> · <bdi>{proof.model}</bdi> · {proof.latencyMs.toLocaleString("en-GB")} ms{proof.completionTokens != null ? " · " + ((proof.promptTokens ?? 0) + proof.completionTokens) + " tokens" : ""}</p>}
+    </div>
+    {error && <p className="field-error" role="alert">{error}</p>}
+    <p className="panel-hint">{t("الكاتب يشوف عنوان المناسبة وملاحظاتكم بس، ما يشوف أسماء ضيوفكم أو أرقامهم. راجعوا الرسالة قبل الإرسال.", "The writer only sees the event title and your notes, never your guests' names or numbers. Check the message before you send.")}</p>
+  </div>;
 }

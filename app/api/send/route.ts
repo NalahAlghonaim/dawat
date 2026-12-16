@@ -22,7 +22,8 @@ export async function POST(request: Request) {
   const database = requestDatabase(request);
   if (!database) return json({ error: "sign_in_required" }, 401);
   const { data: { user } } = await database.auth.getUser(request.headers.get("authorization")!.slice(7));
-  if (!user || user.is_anonymous || !user.email_confirmed_at) return json({ error: "sign_in_required" }, 401);
+  // Guests (no account yet) may send a few emails. The database enforces their small limit.
+  if (!user || (!user.is_anonymous && !user.email_confirmed_at)) return json({ error: "sign_in_required" }, 401);
   const body = await request.json().catch(() => null) as {
     invitation?: string; channel?: string; guests?: unknown; message?: string; subject?: string; language?: string;
   } | null;
@@ -47,6 +48,7 @@ export async function POST(request: Request) {
 
   const allowance = await database.rpc("reserve_sends", { p_channel: channel, p_count: guests.length });
   if (allowance.error) {
+    if (/guest_trial_limit/.test(allowance.error.message)) return json({ error: "guest_limit_reached" }, 429);
     const quota = /send_quota/.test(allowance.error.message);
     return json({ error: quota ? "send_quota" : /confirm_email/.test(allowance.error.message) ? "confirm_email" : "send_unavailable" }, quota ? 429 : 403);
   }
@@ -82,5 +84,6 @@ export async function POST(request: Request) {
   return json({
     results: batch.map((guest, i) => ({ id: guest.id, ok: !errors[i], error: errors[i] ?? undefined })),
     skipped: guests.length - batch.length,
+    guest: !!user.is_anonymous,
   });
 }
