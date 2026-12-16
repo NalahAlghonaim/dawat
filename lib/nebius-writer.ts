@@ -79,8 +79,8 @@ export async function writeMessage(request: WriterRequest, signal?: AbortSignal)
       catch (error) {
         const status = error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
         problems.push(name + (structured ? " json" : " text") + " " + (status || (error instanceof Error ? error.message : "error")));
-        if (status === 401 || status === 403 || status === 429 || signal?.aborted) throw Object.assign(Error("provider_" + status), { problems });
-        // A bad request may mean the model can't do structured output, so try plain text. Anything else moves to the next model.
+        if (status === 401 || status === 429 || signal?.aborted) throw Object.assign(Error("provider_" + status), { problems });
+        // A bad request may mean the model can't do structured output, so try plain text. Anything else, such as no access to a model (403), moves to the next model.
         if (status !== 400 && status !== 422) break;
       }
     }
