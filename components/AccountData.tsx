@@ -27,7 +27,7 @@ export function AccountData({ email, language }: { email: string; language: Lang
   }
   return <details className="account-card account-settings">
     <summary>{ar ? "الحساب والبيانات" : "Account and data"}</summary>
-    <p>{ar ? "إذا حذفتوا حسابك تنحذف دعواتك ومسوداتك وردود ضيوفك وطلبات الدعم، وتوقف روابطك، وتنمسح القوالب المحفوظة على جهازك. ما نقدر نرجعها بعدين." : "Deleting your account removes your invitations, drafts, replies and support requests, disables your links, and clears saved templates on this device. This cannot be undone."}</p>
+    <p>{ar ? "إذا حذفتوا حسابكم تنحذف دعواتكم ومسوداتكم وردود ضيوفكم وطلبات الدعم، وتوقف روابطكم، وتنمسح القوالب المحفوظة على جهازكم. ما نقدر نرجعها بعدين." : "Deleting your account removes your invitations, drafts, replies and support requests, disables your links, and clears saved templates on this device. This cannot be undone."}</p>
     <form onSubmit={remove}>
       <label>{ar ? "كلمة المرور الحالية" : "Current password"}<input name="password" type="password" autoComplete="current-password" required /></label>
       <label>{ar ? "اكتبوا كلمة «حذف» للتأكيد" : "Type DELETE to confirm"}<input name="confirmation" pattern={ar ? "حذف|DELETE" : "DELETE"} autoComplete="off" required dir="auto" /></label>

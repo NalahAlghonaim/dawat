@@ -49,7 +49,7 @@ export function Landing({ language }: { language: Language }) {
   const ways: [string, string, string, string][] = [
     [t("من وصفك", "From a few words"), t("اكتبوا وش المناسبة ووش الجو اللي تبونه، وأضيفوا صور تعجبكم. نبني لكم تصميم من مكتبتنا وتعدلون على كل شي فيه.", "Write what the occasion is and the feel you want, and add a picture you like. You get a draft where every word is yours to change."), studio, t("اكتبوا وصفك", "Write a brief")],
     [t("من قالب", "From a template"), t("قوالب للزواج والملكة والتخرج والمواليد. غيّروا الألوان والخط والكلام على راحتك.", "Templates for weddings, engagements, graduations and new babies. Change the colours, lettering and wording."), studio + "&view=templates", t("شوفوا القوالب", "Browse templates")],
-    [t("دعوتك الجاهزة", "Your own card"), t("صممتوها من قبل؟ ارفعوها، ونحطها في ظرف ونحرّكها، وتوصل لضيوفك مع الموقع والتقويم وتأكيد الحضور.", "Already designed one? Upload it and we'll put it in an envelope, animate it, and send it with the location, calendar and RSVP."), studio + "&view=own", t("ارفعوا دعوتك", "Upload your card")],
+    [t("دعوتكم الجاهزة", "Your own card"), t("صممتوها من قبل؟ ارفعوها، ونحطها في ظرف ونحرّكها، وتوصل لضيوفكم مع الموقع والتقويم وتأكيد الحضور.", "Already designed one? Upload it and we'll put it in an envelope, animate it, and send it with the location, calendar and RSVP."), studio + "&view=own", t("ارفعوا دعوتكم", "Upload your card")],
   ];
   const formats: [string, string, string][] = [
     [t("صورة", "Image"), "PNG", t("تنحفظ بالجوال وتنرسل بالواتساب على طول.", "Saves to a phone and sends straight through WhatsApp.")],
@@ -65,9 +65,10 @@ export function Landing({ language }: { language: Language }) {
             <span><span>{t("تبدأ بدعوة.", "starts with an invitation.")}</span></span></h1>
           <p>{t("اكتبوا اللي في بالكم، أو اختاروا قالب، أو ارفعوا دعوتكم الجاهزة. نحطها في ظرف، ونضيف حركة وموسيقى لو تبون، وترسلونها لكل ضيف باسمه بالواتساب أو الإيميل.", "Describe it, pick a template, or upload a card you already have. We put it in an envelope, add motion and music if you want them, and you send it to every guest by name on WhatsApp or email.")}</p>
           <div className="landing-actions">
-            <a className="landing-primary" href={studio}>{t("ابدأوا دعوتك", "Start your invitation")}</a>
+            <a className="landing-primary" href={studio}>{t("ابدأوا دعوتكم", "Start your invitation")}</a>
             <a className="landing-secondary" href={studio + "&view=own"}>{t("عندي دعوة جاهزة", "I already have a card")}</a>
           </div>
+          <p className="landing-note">{t("مجانية وتقدرون تجربون كل شي بدون حساب.", "Free, and you can try everything without an account.")}</p>
         </div>
         <div className="landing-scene" ref={scene}>
           <div className="landing-envelope-back" aria-hidden="true" />
@@ -99,7 +100,7 @@ export function Landing({ language }: { language: Language }) {
         </ol>
       </section>
       <section className="landing-formats" aria-labelledby="formats-title">
-        <h2 id="formats-title">{t("وكيف توصل لضيوفك؟", "And how it reaches your guests")}</h2>
+        <h2 id="formats-title">{t("وكيف توصل لضيوفكم؟", "And how it reaches your guests")}</h2>
         <dl>{formats.map(([name, kind, body]) => <div key={name}><dt>{name} <small>{kind}</small></dt><dd>{body}</dd></div>)}</dl>
       </section>
       <section className="landing-last">
