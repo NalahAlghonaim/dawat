@@ -1,6 +1,7 @@
 {
   "name": "invitations",
   "dependencies": {
+    "@luxorai/sandbox": "1.12.3",
     "@supabase/supabase-js": "2.120.0",
     "mediabunny": "1.66.7",
     "next": "16.5.1",

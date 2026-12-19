@@ -116,6 +116,10 @@
 .file-drop { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 76px; border: 1px dashed #c9b6be; border-radius: var(--radius-m); color: var(--wine); font-size: 14px; }
 .file-drop:focus-within, .file-drop:hover { background: var(--soft-wine); }
 .file-drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.file-drop.is-reading { background: linear-gradient(100deg, transparent 30%, var(--soft-wine) 50%, transparent 70%) 0 0 / 250% 100%; animation: drop-read 1.2s ease-in-out infinite; }
+.file-drop.is-reading input { cursor: progress; }
+@keyframes drop-read { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .file-drop.is-reading { animation: none; background: var(--soft-wine); } }
 .column-map { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
 .column-card { border: 1px solid var(--edge); border-radius: var(--radius-m); padding: 10px; background: white; transition: border-color .2s ease, box-shadow .2s ease; }
 .column-card.is-used { border-color: #c9a8b6; box-shadow: inset 0 0 0 1px #c9a8b6; }

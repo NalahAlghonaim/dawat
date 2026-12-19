@@ -42,6 +42,11 @@
 .photo-tile button { font-size: 12px; padding: 5px; border: 1px solid var(--edge); border-radius: var(--radius-m); }
 .template-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .template-tile { display: grid; gap: 6px; text-align: center; font-size: 13px; }
+.template-thumb { display: block; width: 100%; aspect-ratio: 9 / 16; border-radius: var(--radius-m); overflow: hidden; background: var(--sand); box-shadow: 0 1px 0 #0000000d, 0 6px 16px -10px #2a1f1f59; }
+.template-thumb.is-loading { background: linear-gradient(100deg, var(--sand) 30%, #fffaf2 50%, var(--sand) 70%) 0 0 / 250% 100%; animation: ed-shimmer 1.2s ease-in-out infinite; }
+.template-thumb img { display: block; animation: ed-fade 220ms ease both; }
+@keyframes ed-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@keyframes ed-fade { from { opacity: 0; } to { opacity: 1; } }
 .template-tile img, .blank-card { width: 100%; aspect-ratio: 9 / 16; height: auto; border-radius: var(--radius-m); background: var(--sand); box-shadow: 0 1px 0 #0000000d, 0 6px 16px -10px #2a1f1f59; transition: transform 160ms ease, box-shadow 160ms ease; object-fit: cover; }
 .template-tile:hover img { transform: translateY(-2px); box-shadow: 0 1px 0 #0000000d, 0 12px 22px -12px #2a1f1f80; }
 .blank-card { display: grid; place-items: center; border: 1px dashed #c9bfb6; background: white; box-shadow: none; color: var(--muted); }
@@ -219,4 +224,5 @@
 @media (prefers-reduced-motion: reduce) {
   .spinner { animation-duration: 3s; }
   .template-tile img, .element-tile, .stage-shell { transition: none; }
+  .template-thumb.is-loading, .template-thumb img { animation: none; }
 }

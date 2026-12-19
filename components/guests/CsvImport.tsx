@@ -1,9 +1,11 @@
 "use client";
-import { useMemo, useState, type ChangeEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent } from "react";
+import { supabase } from "../../lib/supabase/browser";
 import { buildGuests, canImport, countries, guessRoles, hasHeader, parseTable, roleLabels, roles, type GuestDraft, type GuestKey, type Role } from "../../lib/guest-import";
 import type { Language } from "../../lib/invitation";
 import { Icon } from "../Icon";
 import { withSignUp } from "../GuestBanner";
+import { guestLimitText } from "../../lib/guest-session";
 
 const number = (n: number, ar: boolean) => n.toLocaleString(ar ? "ar-SA" : "en-GB");
 const people = (n: number, ar: boolean) => ar ? (n >= 2 && n <= 10 ? "ضيوف" : "ضيف") : n === 1 ? "guest" : "guests";
@@ -21,6 +23,10 @@ export function CsvImport({ language, existing, onSave, onCancel }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [shake, setShake] = useState(0);
+  const [excel, setExcel] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [sandbox, setSandbox] = useState<{ ms: number; id: string; sheet: string } | null>(null);
+  useEffect(() => { fetch("/api/sheet").then(r => r.json()).then(b => setExcel(!!b.available)).catch(() => {}); }, []);
   function load(text: string) {
     const table = parseTable(text);
     if (!table.length) { setError(t("الملف فاضي.", "That file is empty.")); return; }
@@ -30,9 +36,32 @@ export function CsvImport({ language, existing, onSave, onCancel }: {
   async function file(change: ChangeEvent<HTMLInputElement>) {
     const chosen = change.target.files?.[0];
     if (!chosen) return;
-    if (/\.xlsx?$/i.test(chosen.name)) { setError(t("احفظوا الملف من Excel بصيغة CSV وارفعوه.", "Save the sheet from Excel as CSV, then upload that file.")); setShake(n => n + 1); return; }
-    if (chosen.size > 2_000_000) { setError(t("الملف أكبر من ٢ ميجا.", "That file is over 2 MB.")); setShake(n => n + 1); return; }
-    load(await chosen.text());
+    change.target.value = "";
+    const fail = (message: string) => { setError(message); setShake(n => n + 1); };
+    if (chosen.size > 2_000_000) return fail(t("الملف أكبر من ٢ ميجا.", "That file is over 2 MB."));
+    const isExcel = /\.xls[xm]?$/i.test(chosen.name);
+    if (isExcel && (!excel || /\.xls$/i.test(chosen.name))) return fail(t("احفظوا الملف من Excel بصيغة CSV وارفعوه.", "Save the sheet from Excel as CSV, then upload that file."));
+    setSandbox(null);
+    if (!isExcel) { load(await chosen.text()); return; }
+    setReading(true); setError("");
+    try {
+      const session = (await supabase()?.auth.getSession())?.data.session;
+      if (!session) throw Error("sign_in_required");
+      const body = new FormData();
+      body.append("file", chosen);
+      const response = await fetch("/api/sheet", { method: "POST", headers: { Authorization: "Bearer " + session.access_token }, body });
+      const answer = await response.json().catch(() => ({}));
+      if (!response.ok) throw Error(answer.error || "sheet_failed");
+      if (!answer.csv) throw Error("empty");
+      load(answer.csv);
+      setSandbox({ ms: answer.ms, id: String(answer.sandbox ?? ""), sheet: String(answer.sheet ?? "") });
+    } catch (problem) {
+      const code = problem instanceof Error ? problem.message : "";
+      fail(code === "guest_limit_reached" ? guestLimitText(ar)
+        : code === "empty" ? t("الملف فاضي.", "That file is empty.")
+        : code === "sheet_too_big" ? t("الملف أكبر من ٢ ميجا.", "That file is over 2 MB.")
+        : t("ما قدرنا نقرأ الملف. جربوا تحفظونه بصيغة CSV.", "We couldn't read that sheet. Try saving it as CSV."));
+    } finally { setReading(false); }
   }
   const width = rows.length ? Math.max(...rows.map(r => r.length)) : 0;
   const ok = canImport(map);
@@ -56,13 +85,16 @@ export function CsvImport({ language, existing, onSave, onCancel }: {
   return <div className="csv-import">
     {!rows.length ? <>
       <h3>{t("ارفعوا قائمة الضيوف", "Upload your guest list")}</h3>
-      <p>{t("من Excel أو Google Sheets اختاروا تحميل بصيغة CSV. يكفي الاسم، والإيميل والجوال اختياريين.", "In Excel or Google Sheets, download the sheet as CSV. A name is enough. Email and phone are optional.")}</p>
-      <label className="file-drop"><input type="file" accept=".csv,.tsv,.txt,text/csv" onChange={file} /><Icon name="upload" size={20} /><span>{t("اختاروا ملف CSV", "Choose a CSV file")}</span></label>
+      <p>{excel ? t("ارفعوا ملف Excel كما هو، أو نزّلوا Google Sheets بصيغة CSV. يكفي الاسم، والإيميل والجوال اختياريين.", "Upload your Excel file as it is, or download a Google Sheet as CSV. A name is enough. Email and phone are optional.")
+        : t("من Excel أو Google Sheets اختاروا تحميل بصيغة CSV. يكفي الاسم، والإيميل والجوال اختياريين.", "In Excel or Google Sheets, download the sheet as CSV. A name is enough. Email and phone are optional.")}</p>
+      <label className={"file-drop" + (reading ? " is-reading" : "")} aria-busy={reading}><input type="file" disabled={reading} accept={excel ? ".csv,.tsv,.txt,text/csv,.xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" : ".csv,.tsv,.txt,text/csv"} onChange={file} /><Icon name="upload" size={20} />
+        <span>{reading ? t("نقرأ الملف في جهاز آمن…", "Reading your sheet on a safe machine…") : excel ? t("اختاروا ملف Excel أو CSV", "Choose an Excel or CSV file") : t("اختاروا ملف CSV", "Choose a CSV file")}</span></label>
       <label className="ctl"><span>{t("أو الصقوا الخلايا من الجدول", "Or paste cells from your sheet")}</span>
         <textarea rows={4} dir="auto" value={pasted} onChange={e => setPasted(e.target.value)} placeholder={ar ? "سارة العتيبي	0501234567" : "Sara Ahmed	+44 7700 900123"} /></label>
       {pasted.trim() && <button onClick={() => load(pasted)}>{t("قراءة الخلايا", "Read these cells")}</button>}
     </> : <>
       <h3>{t("وش في كل عمود؟", "What is in each column?")}</h3>
+      {sandbox && <p className="writer-proof" dir="ltr"><b>Luxor Sandbox</b> · {sandbox.sheet ? <bdi>{sandbox.sheet}</bdi> : "Excel"} · {sandbox.ms.toLocaleString("en-GB")} ms{sandbox.id ? " · " + sandbox.id.slice(0, 12) : ""}</p>}
       <p>{t("خمّنا لكم، عدّلوا اللي يحتاج. الاسم ممكن يكون كامل أو أول وعائلة.", "We made a guess. Change anything that's off. Names can be one full name column, or first and last name.")}</p>
       <label className="toggle-ctl"><input type="checkbox" checked={header} onChange={e => { setHeader(e.target.checked); setMap(guessRoles(rows, e.target.checked)); }} /><span>{t("أول سطر عناوين", "The first row is headings")}</span></label>
       <div className="column-map">

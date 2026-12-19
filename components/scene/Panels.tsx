@@ -30,23 +30,33 @@ function at(scene: Scene) {
 }
 
 // ---------- templates ----------
+// Finished thumbnails are kept for the visit, so the panel opens instantly the second time.
+const thumbCache = new Map<string, string>();
 function TemplateCard({ k, inv, label, onPick }: { k: string; inv: Invitation; label: string; onPick: () => void }) {
-  const ref = useRef<HTMLImageElement>(null);
-  const [src, setSrc] = useState("");
+  const ref = useRef<HTMLSpanElement>(null);
+  const cacheKey = k + "|" + inv.language + "|" + JSON.stringify(inv.facts);
+  const [src, setSrc] = useState(() => thumbCache.get(cacheKey) ?? "");
   useEffect(() => {
+    const cached = thumbCache.get(cacheKey);
+    if (cached) { setSrc(cached); return; }
+    setSrc("");
     let alive = true;
     const template = sceneTemplates.find(t => t.key === k)!;
     const io = new IntersectionObserver(async entries => {
       if (!entries[0].isIntersecting) return;
       io.disconnect();
       const layers = await makeLayers({ ...inv, scene: template.build() }, 216);
-      if (alive) setSrc(poster(layers).toDataURL("image/webp", .8));
-    }, { rootMargin: "200px" });
+      const url = poster(layers).toDataURL("image/webp", .8);
+      thumbCache.set(cacheKey, url);
+      if (alive) setSrc(url);
+    }, { rootMargin: "400px" });
     if (ref.current) io.observe(ref.current);
     return () => { alive = false; io.disconnect(); };
-  }, [k, inv]);
-  return <button type="button" className="template-tile" onClick={onPick}>
-    <img ref={ref} alt="" src={src || undefined} width={108} height={192} />
+  }, [k, inv, cacheKey]);
+  return <button type="button" className="template-tile" onClick={onPick} aria-busy={!src}>
+    <span ref={ref} className={"template-thumb" + (src ? "" : " is-loading")}>
+      {src && <img alt="" src={src} width={108} height={192} />}
+    </span>
     <span>{label}</span>
   </button>;
 }
