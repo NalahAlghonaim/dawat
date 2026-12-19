@@ -105,9 +105,9 @@ export async function sheetToCsv(bytes: Uint8Array, signal?: AbortSignal): Promi
   const client = new LuxorSandbox({ warningHandler: null });
   const session = await client.create({ cpuCores: 1, memoryMb: 1024, allowOutbound: false, allowInbound: false, maxDurationMs: 5 * 60_000, tags: ["dawat-sheet"] });
   try {
-    await session.writeFile("/tmp/guests.xlsx", bytes);
-    await session.writeFile("/tmp/read_sheet.py", reader);
-    const result = await session.exec(["python3", "/tmp/read_sheet.py", "/tmp/guests.xlsx"], { timeoutMs: 30_000, maxOutputBytes: 3_000_000, signal });
+    await session.writeFile("guests.xlsx", bytes);
+    await session.writeFile("read_sheet.py", reader);
+    const result = await session.exec(["python3", "read_sheet.py", "guests.xlsx"], { timeoutMs: 30_000, maxOutputBytes: 3_000_000, signal });
     const out = new TextDecoder().decode(result.stdout);
     const err = new TextDecoder().decode(result.stderr);
     if (result.exitCode !== 0) throw Error(/too_big/.test(err) ? "sheet_too_big" : "sheet_unreadable");
